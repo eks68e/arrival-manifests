@@ -21,6 +21,7 @@ enum IssueCode: string
     case PassportShared = 'passport_shared';
     case RepeatedDetailsDiffer = 'repeated_details_differ';
     case TwoOffices = 'two_offices';
+    case OtherOfficeChosen = 'other_office_chosen';
     case GroupOverCapacity = 'group_over_capacity';
 
     public function label(): string
@@ -43,20 +44,21 @@ enum IssueCode: string
             self::PassportShared => __('Two people share one passport number'),
             self::RepeatedDetailsDiffer => __('Repeated rows have different details'),
             self::TwoOffices => __('Another office lists the same passport'),
+            self::OtherOfficeChosen => __('Travels with another office'),
             self::GroupOverCapacity => __('Group has more people than places'),
         };
     }
 
     public function isRefusal(): bool
     {
-        return $this === self::PassportExpired;
+        return $this === self::PassportExpired || $this === self::OtherOfficeChosen;
     }
 
     /** The value the problem is about, or null when it is the whole row. */
     public function field(): ?string
     {
         return match ($this) {
-            self::MissingPassport, self::PassportFormat, self::SeveralPassports, self::PassportShared, self::TwoOffices => 'passport_no',
+            self::MissingPassport, self::PassportFormat, self::SeveralPassports, self::PassportShared, self::TwoOffices, self::OtherOfficeChosen => 'passport_no',
             self::MissingExpiry, self::PassportExpired => 'passport_expires',
             self::MissingName => 'name',
             self::MissingSex => 'sex',
@@ -70,7 +72,7 @@ enum IssueCode: string
     public function whoSettles(): string
     {
         return match ($this) {
-            self::TwoOffices => __('Operations'),
+            self::TwoOffices, self::OtherOfficeChosen => __('Operations'),
             self::GroupOverCapacity => __('Office proposes, operations confirms'),
             default => __('Office'),
         };

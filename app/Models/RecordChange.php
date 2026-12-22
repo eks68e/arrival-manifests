@@ -12,6 +12,9 @@ class RecordChange extends Model
     /** The value was wrong, misspelt or needed interpreting. */
     public const CORRECTION = 'correction';
 
+    /** A person corrected it. The decision says who, when and why. */
+    public const MANUAL = 'manual';
+
     protected $guarded = [];
 
     public $timestamps = false;

@@ -60,6 +60,7 @@ class AuditTest extends TestCase
 
     public function test_the_page_filters_records(): void
     {
+        $this->actingAs($this->user('operations'));
         $this->get(route('audit.index'))->assertOk()->assertSee('Found: 567');
         $this->get(route('audit.index', ['office' => 'NHO', 'status' => 'refused']))->assertOk()->assertSee('Found: 4');
         $this->get(route('audit.index', ['kind' => 'correction', 'field' => 'arrival']))->assertOk()->assertSee('Found: 48');
@@ -67,7 +68,7 @@ class AuditTest extends TestCase
 
     public function test_the_excel_file_can_be_downloaded(): void
     {
-        $response = $this->get(route('audit.export', ['office' => 'NHO']))->assertOk()->assertDownload('audit-details.xlsx');
+        $response = $this->actingAs($this->user('operations'))->get(route('audit.export', ['office' => 'NHO']))->assertOk()->assertDownload('audit-details.xlsx');
 
         $this->assertStringStartsWith("PK\x03\x04", $response->getContent());
         $this->assertStringContainsString('006282170176895', $response->getContent());

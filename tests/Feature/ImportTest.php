@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Enums\IssueCode;
 use App\Enums\RecordStatus;
-use App\Importing\ManifestImporter;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Office;
@@ -18,8 +17,6 @@ use Tests\TestCase;
 class ImportTest extends TestCase
 {
     use RefreshDatabase;
-
-    private const FILES = ['NHO' => 'office-a-manifest.csv', 'IHS' => 'office-b-manifest.csv', 'APO' => 'office-c-export.json'];
 
     protected bool $seed = true;
 
@@ -188,27 +185,11 @@ class ImportTest extends TestCase
         array_map($this->import(...), $order);
     }
 
-    private function import(string $office, ?string $contents = null): ManifestImport
-    {
-        return app(ManifestImporter::class)->import(Office::firstWhere('code', $office), $contents ?? $this->contents($office), self::FILES[$office]);
-    }
-
     private function upload(string $office, string $fileOf)
     {
-        return $this->post(route('imports.store'), [
-            'office_id' => Office::firstWhere('code', $office)->id,
+        return $this->actingAs($this->user(strtolower($office).'-entry'))->post(route('imports.store'), [
             'file' => UploadedFile::fake()->createWithContent(self::FILES[$fileOf], $this->contents($fileOf)),
         ]);
-    }
-
-    private function contents(string $office): string
-    {
-        return file_get_contents(base_path('data/'.self::FILES[$office]));
-    }
-
-    private function record(string $office, string $ref): ImportRecord
-    {
-        return ImportRecord::whereRelation('office', 'code', $office)->whereRelation('import', 'is_current', true)->where('source_ref', $ref)->sole();
     }
 
     private function states(string $office): array

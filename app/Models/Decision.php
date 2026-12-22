@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Models;
+
+use App\Audit\RecordAudit;
+use App\Enums\DecisionAction;
+use App\Enums\Role;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
+
+class Decision extends Model
+{
+    protected $guarded = [];
+
+    protected $casts = ['action' => DecisionAction::class, 'user_role' => Role::class, 'details' => 'array', 'created_at' => 'datetime'];
+
+    public $timestamps = false;
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('A recorded decision cannot be changed.'));
+        static::deleting(fn () => throw new LogicException('A recorded decision cannot be deleted.'));
+    }
+
+    public function office(): BelongsTo
+    {
+        return $this->belongsTo(Office::class);
+    }
+
+    public function record(): BelongsTo
+    {
+        return $this->belongsTo(ImportRecord::class, 'import_record_id');
+    }
+
+    public function import(): BelongsTo
+    {
+        return $this->belongsTo(ManifestImport::class, 'manifest_import_id');
+    }
+
+    /** @return list<array{label: string, old: ?string, new: ?string}> the details in the reader's language */
+    public function explained(): array
+    {
+        $labels = RecordAudit::fields() + [
+            'file' => __('File'), 'user' => __('User'), 'user_name' => __('Name'), 'role' => __('Role'),
+            'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
+        ];
+        $value = fn (string $field, ?string $value) => match ($field) {
+            'role' => $value ? Role::from($value)->label() : null,
+            'account' => $value === null ? null : ($value === 'active' ? __('Active') : __('Stopped')),
+            'password' => $value ? __('Changed') : null,
+            default => $value,
+        };
+
+        return array_map(fn (array $detail) => [
+            'label' => $labels[$detail['field']] ?? $detail['field'],
+            'old' => $value($detail['field'], $detail['old']),
+            'new' => $value($detail['field'], $detail['new']),
+        ], $this->details ?? []);
+    }
+
+    /** Offices see decisions about their own list, operations about all lists, administrators about users. */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        match ($user->role) {
+            Role::DataEntry, Role::Supervisor => $query->where('office_id', $user->office_id),
+            Role::Reviewer => $query->whereNotIn('action', DecisionAction::ABOUT_USERS),
+            Role::Administrator => $query->whereIn('action', DecisionAction::ABOUT_USERS),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+}

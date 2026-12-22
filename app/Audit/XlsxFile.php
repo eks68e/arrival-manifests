@@ -12,7 +12,7 @@ namespace App\Audit;
 class XlsxFile
 {
     /** Cell colours by name, in the order they are written to the style sheet. */
-    private const COLOURS = ['accepted' => 'DCF1E4', 'fixed' => 'DBEAFB', 'waiting' => 'FDEEC8', 'refused' => 'FBDCDC', 'duplicate' => 'E6E9EB', 'problem' => 'FDEEC8', 'format' => 'EEF1F2'];
+    private const COLOURS = ['accepted' => 'DCF1E4', 'fixed' => 'DBEAFB', 'waiting' => 'FDEEC8', 'refused' => 'FBDCDC', 'duplicate' => 'E6E9EB', 'removed' => 'E6E9EB', 'manual' => 'E9E0F7', 'problem' => 'FDEEC8', 'format' => 'EEF1F2'];
 
     private const HEADER = 1;
 

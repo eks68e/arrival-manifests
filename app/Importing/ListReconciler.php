@@ -2,10 +2,13 @@
 
 namespace App\Importing;
 
+use App\Approval\NotAllowedNow;
 use App\Enums\IssueCode;
+use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
+use App\Models\PassportRuling;
 use App\Models\Pilgrim;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
@@ -26,26 +29,39 @@ class ListReconciler
     /** @var array<int, int> repeated record id => the record we kept */
     private array $duplicateOf = [];
 
-    public function run(ManifestImport $cause): void
+    /**
+     * An approved list is locked: other offices' files can never change it, only operations' decisions can.
+     *
+     * @return array{added: int, updated: int, removed: int, unchanged: int} pilgrims of the office that caused this
+     */
+    public function run(ManifestImport $cause): array
     {
         $this->issues = $this->duplicateOf = [];
 
         $records = ImportRecord::query()
             ->whereHas('import', fn ($query) => $query->where('is_current', true))
-            ->with(['group', 'issues' => fn ($query) => $query->where('scope', RecordIssue::RECORD)])
+            ->with(['group', 'import', 'issues' => fn ($query) => $query->where('scope', RecordIssue::RECORD)])
             ->withCount(['changes as corrections_count' => fn ($query) => $query->where('kind', RecordChange::CORRECTION)])
             ->orderBy('office_id')->orderBy('position')
             ->get();
 
-        $this->compareInsideOffices($records);
-        $this->compareBetweenOffices($records);
+        $counted = $records->whereNull('removed_reason');
+        $this->compareInsideOffices($counted);
+        $this->compareBetweenOffices($counted);
 
         $statuses = $records->mapWithKeys(fn (ImportRecord $record) => [$record->id => $this->status($record)])->all();
         $statuses = $this->holdOverfullGroups($records, $statuses);
 
+        foreach ($records as $record) {
+            if ($statuses[$record->id] === RecordStatus::Waiting && $record->import->stage === ListStage::Approved) {
+                throw new NotAllowedNow(__('This would leave an open problem in an approved list, so nothing was changed.'));
+            }
+        }
+
         $this->saveIssues($records);
         $this->saveStatuses($records, $statuses, $cause);
-        $this->syncPilgrims($records, $cause);
+
+        return $this->syncPilgrims($records, $cause);
     }
 
     private function compareInsideOffices(Collection $records): void
@@ -84,18 +100,29 @@ class ListReconciler
         }
     }
 
-    /** The message never names the other office or shows its data. */
+    /** The messages never name the other office or show its data. */
     private function compareBetweenOffices(Collection $records): void
     {
-        $records->whereNotNull('passport_no')
-            ->reject(fn (ImportRecord $r) => isset($this->duplicateOf[$r->id]))
-            ->groupBy('passport_no')
+        $records = $records->whereNotNull('passport_no')->reject(fn (ImportRecord $r) => isset($this->duplicateOf[$r->id]));
+
+        $refused = PassportRuling::where('travels', false)->get()->keyBy(fn ($ruling) => "{$ruling->passport_no}|{$ruling->office_id}");
+        [$lost, $open] = $records->partition(fn (ImportRecord $r) => $refused->has("{$r->passport_no}|{$r->office_id}"));
+        $this->flag($lost, IssueCode::OtherOfficeChosen, 'Operations decided that this pilgrim travels with another office.');
+
+        $active = Pilgrim::where('is_active', true)->pluck('office_id', 'passport_no');
+        $locked = fn (ImportRecord $r) => $r->import->stage === ListStage::Approved && $active->get($r->passport_no) === $r->office_id;
+
+        $open->groupBy('passport_no')
             ->filter(fn (Collection $rows) => $rows->pluck('office_id')->unique()->count() > 1)
-            ->each(fn (Collection $rows) => $this->flag($rows, IssueCode::TwoOffices, 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
+            ->each(fn (Collection $rows) => $this->flag($rows->reject($locked), IssueCode::TwoOffices, 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
     }
 
     private function status(ImportRecord $record): RecordStatus
     {
+        if ($record->removed_reason !== null) {
+            return RecordStatus::Removed;
+        }
+
         if (isset($this->duplicateOf[$record->id])) {
             return RecordStatus::Duplicate;
         }
@@ -159,7 +186,8 @@ class ListReconciler
         foreach ($records as $record) {
             $old = $record->status;
             $record->status = $statuses[$record->id];
-            $record->duplicate_of_id = $this->duplicateOf[$record->id] ?? null;
+            // A removed repeat stays linked to its row, so both can be put back together.
+            $record->duplicate_of_id = $this->duplicateOf[$record->id] ?? ($record->status === RecordStatus::Removed ? $record->duplicate_of_id : null);
 
             if ($old !== $record->status) {
                 $history[] = [
@@ -182,7 +210,7 @@ class ListReconciler
     }
 
     /** Make the pilgrims table match the confirmed records. People are switched off, never deleted. */
-    private function syncPilgrims(Collection $records, ManifestImport $cause): void
+    private function syncPilgrims(Collection $records, ManifestImport $cause): array
     {
         $summary = ['added' => 0, 'updated' => 0, 'removed' => 0, 'unchanged' => 0];
         $pilgrims = Pilgrim::all()->keyBy('passport_no');
@@ -212,7 +240,7 @@ class ListReconciler
             }
         }
 
-        $cause->update(['people_summary' => $summary]);
+        return $summary;
     }
 
     private function flag(Collection $records, IssueCode $code, string $detail, array $params = []): void

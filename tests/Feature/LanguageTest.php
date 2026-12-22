@@ -21,6 +21,7 @@ class LanguageTest extends TestCase
 
     public function test_a_person_can_switch_language_and_it_is_remembered(): void
     {
+        $this->actingAs($this->user('operations'));
         $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Office lists');
 
         $this->from('/')->post(route('language', 'ar'))->assertRedirect('/');
@@ -33,12 +34,12 @@ class LanguageTest extends TestCase
 
     public function test_the_browser_language_is_used_until_a_choice_is_made(): void
     {
-        $this->withHeader('Accept-Language', 'ar-SA,ar;q=0.9')->get('/')->assertSee('كشوف المكاتب');
+        $this->withHeader('Accept-Language', 'ar-SA,ar;q=0.9')->get('/login')->assertSee('تسجيل الدخول');
     }
 
     public function test_upload_errors_are_in_arabic(): void
     {
-        $this->withSession(['locale' => 'ar'])->post(route('imports.store'), [])
+        $this->actingAs($this->user('nho-entry'))->withSession(['locale' => 'ar'])->post(route('imports.store'), [])
             ->assertSessionHasErrors(['file' => 'حقل الملف مطلوب.']);
     }
 
@@ -65,6 +66,7 @@ class LanguageTest extends TestCase
             $this->assertTrue(Lang::hasForLocale($text, 'ar'), "No Arabic for \"{$text}\"");
         }
 
+        $this->actingAs($this->user('operations'));
         $record = ImportRecord::whereRelation('office', 'code', 'IHS')->firstWhere('source_ref', 'Line 5');
         $this->withSession(['locale' => 'ar'])->get(route('records.show', $record))
             ->assertOk()

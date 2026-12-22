@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Enums;
+
+enum DecisionAction: string
+{
+    case FileUploaded = 'file_uploaded';
+    case RecordCorrected = 'record_corrected';
+    case RecordRemoved = 'record_removed';
+    case RecordRestored = 'record_restored';
+    case ListSubmitted = 'list_submitted';
+    case ListSent = 'list_sent';
+    case ListReturnedBySupervisor = 'list_returned_by_supervisor';
+    case ListReturnedByOperations = 'list_returned_by_operations';
+    case ListApproved = 'list_approved';
+    case ChangeRequested = 'change_requested';
+    case ChangeAgreed = 'change_agreed';
+    case ChangeDeclined = 'change_declined';
+    case DisputeSettled = 'dispute_settled';
+    case UserCreated = 'user_created';
+    case UserChanged = 'user_changed';
+
+    public const ABOUT_USERS = [self::UserCreated, self::UserChanged];
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::FileUploaded => __('Uploaded a file'),
+            self::RecordCorrected => __('Corrected a record'),
+            self::RecordRemoved => __('Took a person off the list'),
+            self::RecordRestored => __('Put a person back on the list'),
+            self::ListSubmitted => __('Gave the list to the supervisor'),
+            self::ListSent => __('Sent the list to operations'),
+            self::ListReturnedBySupervisor => __('Supervisor returned the list'),
+            self::ListReturnedByOperations => __('Operations returned the list'),
+            self::ListApproved => __('Approved the list'),
+            self::ChangeRequested => __('Asked for a change after approval'),
+            self::ChangeAgreed => __('Agreed to a change after approval'),
+            self::ChangeDeclined => __('Declined a change after approval'),
+            self::DisputeSettled => __('Settled a passport listed by two offices'),
+            self::UserCreated => __('Created a user'),
+            self::UserChanged => __('Changed a user'),
+        };
+    }
+}

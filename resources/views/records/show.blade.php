@@ -17,7 +17,9 @@
     <h1>{{ $record->name ?? __('No name') }} <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
     <p class="muted">{{ \App\Support\SourceRef::label($record->source_ref) }} - <bdi>{{ $record->import->filename }}</bdi></p>
 
-    @if ($record->duplicateOf)
+    @if ($record->status === \App\Enums\RecordStatus::Removed)
+        <section><h2>{{ __('Taken off the list') }}</h2><bdi>{{ $record->removed_reason }}</bdi></section>
+    @elseif ($record->duplicateOf)
         <section><h2>{{ __('Repeated row') }}</h2>{{ __('This is the same person as the row below, so it is not counted again.') }} <a href="{{ route('records.show', $record->duplicateOf) }}">{{ \App\Support\SourceRef::label($record->duplicateOf->source_ref) }}</a></section>
     @elseif ($record->issues->isNotEmpty())
         <section class="scroll">
@@ -32,6 +34,8 @@
         <section><h2>{{ __('Also repeated in the file') }}</h2>@foreach ($record->duplicates as $row)<a href="{{ route('records.show', $row) }}">{{ \App\Support\SourceRef::label($row->source_ref) }}</a> @endforeach</section>
     @endif
 
+    @include('records.actions')
+
     <div class="two">
         <section>
             <h2>{{ __('What arrived') }}</h2>
@@ -42,7 +46,7 @@
             </table>
         </section>
         <section>
-            <h2>{{ __('What the system made of it') }}</h2>
+            <h2>{{ __('Values now') }}</h2>
             <table>
                 @foreach ($values as $label => $value)
                     <tr><th>{{ $label }}</th><td><bdi>{{ $value ?? '-' }}</bdi></td></tr>
@@ -56,19 +60,21 @@
         <table>
             <tr><th>{{ __('Value') }}</th><th>{{ __('Before') }}</th><th>{{ __('After') }}</th><th>{{ __('Type') }}</th><th>{{ __('Reason') }}</th></tr>
             @forelse ($record->changes as $change)
-                <tr><td>{{ $fields[$change->field] ?? $change->field }}</td><td><bdi class="short">{{ $change->old_value ?? __('empty') }}</bdi></td><td><bdi class="short">{{ $change->new_value ?? __('empty') }}</bdi></td><td>{{ $change->kind === 'correction' ? __('Fix') : __('Format only') }}</td><td>{{ __($change->reason) }}</td></tr>
+                <tr><td>{{ $fields[$change->field] ?? $change->field }}</td><td><bdi class="short">{{ $change->old_value ?? __('empty') }}</bdi></td><td><bdi class="short">{{ $change->new_value ?? __('empty') }}</bdi></td><td>{{ match ($change->kind) { 'manual' => __('Corrected by a person'), 'correction' => __('Fix'), default => __('Format only') } }}</td><td>{{ \App\Support\Phrase::show($change->reason) }}</td></tr>
             @empty
                 <tr><td colspan="5">{{ __('Nothing was changed.') }}</td></tr>
             @endforelse
         </table>
     </section>
 
+    <section class="scroll"><h2>{{ __('Decisions about this person') }}</h2>@include('parts.decisions')</section>
+
     <section class="scroll">
         <h2>{{ __('State history') }}</h2>
         <table>
             <tr><th>{{ __('When (Makkah time)') }}</th><th>{{ __('From') }}</th><th>{{ __('To') }}</th></tr>
             @foreach ($record->statusChanges as $change)
-                <tr><td>{{ $change->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</td><td>{{ $change->from_status?->label() ?? __('New') }}</td><td>{{ $change->to_status->label() }}</td></tr>
+                <tr><td><bdi>{{ $change->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></td><td>{{ $change->from_status?->label() ?? __('New') }}</td><td>{{ $change->to_status->label() }}</td></tr>
             @endforeach
         </table>
     </section>

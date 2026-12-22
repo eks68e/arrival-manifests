@@ -7,6 +7,7 @@ enum FieldOutcome: string
 {
     case Problem = 'problem';
     case Fixed = 'fixed';
+    case Manual = 'manual';
     case Format = 'format';
     case Unchanged = 'unchanged';
     case NotGiven = 'not_given';
@@ -19,6 +20,7 @@ enum FieldOutcome: string
         return match ($this) {
             self::Problem => __('Needs attention'),
             self::Fixed => __('Fixed'),
+            self::Manual => __('Corrected by a person'),
             self::Format => __('Format only'),
             self::Unchanged => __('Unchanged'),
             self::NotGiven => __('Not given'),

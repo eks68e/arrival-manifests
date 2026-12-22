@@ -9,6 +9,7 @@ enum RecordStatus: string
     case Waiting = 'waiting';
     case Refused = 'refused';
     case Duplicate = 'duplicate';
+    case Removed = 'removed';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum RecordStatus: string
             self::Waiting => __('Waiting for a person'),
             self::Refused => __('Refused'),
             self::Duplicate => __('Repeated row'),
+            self::Removed => __('Taken off the list'),
         };
     }
 

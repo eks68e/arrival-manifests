@@ -17,6 +17,7 @@
             <div><label for="kind">{{ __('Type of change') }}</label>
                 <select id="kind" name="kind"><option value="">{{ __('All') }}</option>
                     <option value="correction" @selected(($filters['kind'] ?? '') === 'correction')>{{ __('Fix') }}</option>
+                    <option value="manual" @selected(($filters['kind'] ?? '') === 'manual')>{{ __('Corrected by a person') }}</option>
                     <option value="format" @selected(($filters['kind'] ?? '') === 'format')>{{ __('Format only') }}</option>
                 </select></div>
             <div><label for="field">{{ __('Changed value') }}</label>

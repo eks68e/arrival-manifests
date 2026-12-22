@@ -2,15 +2,82 @@
 
 namespace App\Http\Controllers;
 
+use App\Approval\ChangeRequests;
+use App\Approval\RecordCorrector;
+use App\Models\Decision;
 use App\Models\ImportRecord;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class RecordController extends Controller
 {
-    public function show(ImportRecord $record): View
+    public function show(Request $request, ImportRecord $record, RecordCorrector $corrector): View
     {
+        Gate::authorize('view', $record);
+
         return view('records.show', [
-            'record' => $record->load(['import.office', 'group', 'changes', 'issues', 'duplicateOf', 'duplicates', 'statusChanges']),
+            'record' => $record->load(['import.office', 'office.groups', 'group', 'changes', 'issues', 'duplicateOf', 'duplicates', 'statusChanges']),
+            'current' => $corrector->current($record),
+            'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('import_record_id', $record->id)->latest('id')->get(),
+        ]);
+    }
+
+    public function correct(Request $request, ImportRecord $record, RecordCorrector $corrector): RedirectResponse
+    {
+        Gate::authorize('correct', $record);
+        $corrector->correct($record, $this->values($request, $record), $request->user(), $this->reason($request));
+
+        return back()->with('message', __('The record was corrected.'));
+    }
+
+    public function remove(Request $request, ImportRecord $record, RecordCorrector $corrector): RedirectResponse
+    {
+        Gate::authorize('correct', $record);
+        $corrector->remove($record, $request->user(), $this->reason($request));
+
+        return back()->with('message', __('The person was taken off the list.'));
+    }
+
+    public function restore(Request $request, ImportRecord $record, RecordCorrector $corrector): RedirectResponse
+    {
+        Gate::authorize('correct', $record);
+        $corrector->restore($record, $request->user(), $this->reason($request));
+
+        return back()->with('message', __('The person is back on the list.'));
+    }
+
+    public function requestCorrection(Request $request, ImportRecord $record, ChangeRequests $requests): RedirectResponse
+    {
+        Gate::authorize('requestChange', $record);
+        $requests->askToCorrect($record, $this->values($request, $record), $request->user(), $this->reason($request));
+
+        return back()->with('message', __('Your request was sent to operations.'));
+    }
+
+    public function requestRemoval(Request $request, ImportRecord $record, ChangeRequests $requests): RedirectResponse
+    {
+        Gate::authorize('requestChange', $record);
+        $requests->askToRemove($record, $request->user(), $this->reason($request));
+
+        return back()->with('message', __('Your request was sent to operations.'));
+    }
+
+    /** The form of each value is checked here. The rules of the data itself are checked by RecordCorrector. */
+    private function values(Request $request, ImportRecord $record): array
+    {
+        return $request->validate([
+            'passport_no' => ['nullable', 'string', 'max:20'],
+            'passport_expires' => ['nullable', 'date_format:Y-m-d'],
+            'name' => ['nullable', 'string', 'max:200'],
+            'name_ar' => ['nullable', 'string', 'max:200'],
+            'sex' => ['nullable', Rule::in(['M', 'F'])],
+            'birth_date' => ['nullable', 'date_format:Y-m-d'],
+            'nationality' => ['nullable', Rule::in(['IDN', 'PAK', 'TUR'])],
+            'mobile' => ['nullable', 'string', 'max:30'],
+            'group' => ['nullable', Rule::exists('groups', 'code')->where('office_id', $record->office_id)],
         ]);
     }
 }

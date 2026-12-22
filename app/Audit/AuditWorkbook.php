@@ -34,7 +34,7 @@ class AuditWorkbook
 
         $file->addSheet(__('Summary'), [
             __('Office'), __('Records'), ...array_map(fn ($status) => $status->label(), RecordStatus::cases()), __('Confirmed pilgrims'),
-        ], $rows, [30, 12, 14, 18, 20, 12, 14, 18]);
+        ], $rows, [30, 12, 14, 18, 20, 12, 14, 18, 18]);
     }
 
     private function totalRow(string $name, Collection $records): array

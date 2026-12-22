@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\Role;
+use App\Models\ImportRecord;
+use App\Models\User;
+use Illuminate\Auth\Access\Response;
+
+class ImportRecordPolicy
+{
+    public function view(User $user, ImportRecord $record): Response
+    {
+        return $user->hasRole(Role::Reviewer) || $user->worksFor($record->office_id) ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /** Before approval: data entry corrects directly. */
+    public function correct(User $user, ImportRecord $record): Response
+    {
+        return $this->own($user, $record, Role::DataEntry);
+    }
+
+    /** After approval: the supervisor asks and operations answers. */
+    public function requestChange(User $user, ImportRecord $record): Response
+    {
+        return $this->own($user, $record, Role::Supervisor);
+    }
+
+    private function own(User $user, ImportRecord $record, Role $role): Response
+    {
+        $view = $this->view($user, $record);
+
+        return $view->denied() ? $view : ($user->hasRole($role) && $user->worksFor($record->office_id) ? Response::allow() : Response::deny());
+    }
+}

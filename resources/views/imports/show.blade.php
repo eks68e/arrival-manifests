@@ -2,8 +2,9 @@
 @section('title', __($import->office->name))
 @section('content')
     <h1>{{ __($import->office->name) }}</h1>
-    <p class="muted"><bdi>{{ $import->filename }}</bdi> - {{ __('Received (Makkah time)') }}: {{ $import->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</p>
+    <p class="muted"><bdi>{{ $import->filename }}</bdi> - {{ __('Received (Makkah time)') }}: <bdi>{{ $import->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></p>
     @unless ($import->is_current)<div class="notice bad">{{ __('A newer file replaced this list. It is kept for the record.') }}</div>@endunless
+    @if ($import->is_current) @include('imports.stage') @endif
 
     <section class="scroll">
         <h2>{{ __('Records that arrived: :count', ['count' => $import->records_count]) }}</h2>
@@ -58,7 +59,7 @@
             <table>
                 <tr><th>{{ __('Group') }}</th><th>{{ __('Flight') }}</th><th>{{ __('Arrival (Makkah time)') }}</th><th class="n">{{ __('Places') }}</th><th class="n">{{ __('Confirmed') }}</th><th class="n">{{ __('Waiting') }}</th></tr>
                 @foreach ($groups as $group)
-                    <tr><td>{{ $group->code }}</td><td>{{ $group->flight_no }}</td><td>{{ $group->arrival() }}</td><td class="n">{{ $group->capacity }}</td><td class="n">{{ $group->confirmed }}</td><td class="n">{{ $group->waiting }}</td></tr>
+                    <tr><td>{{ $group->code }}</td><td>{{ $group->flight_no }}</td><td><bdi>{{ $group->arrival() }}</bdi></td><td class="n">{{ $group->capacity }}</td><td class="n">{{ $group->confirmed }}</td><td class="n">{{ $group->waiting }}</td></tr>
                 @endforeach
             </table>
         </section>
@@ -92,10 +93,12 @@
                     <td>
                         @if ($record->duplicateOf)
                             {{ __('Same person as :row', ['row' => \App\Support\SourceRef::label($record->duplicateOf->source_ref)]) }}
+                        @elseif ($record->status === \App\Enums\RecordStatus::Removed)
+                            <bdi>{{ $record->removed_reason }}</bdi>
                         @elseif ($record->issues->isNotEmpty())
                             {{ $record->issues->map(fn ($i) => $i->code->label())->join(__('; ')) }}
                         @else
-                            {{ $record->changes->where('kind', 'correction')->map(fn ($c) => __($c->reason))->join(__('; ')) }}
+                            {{ $record->changes->where('kind', '!=', 'format')->map(fn ($c) => \App\Support\Phrase::show($c->reason))->unique()->join(__('; ')) }}
                         @endif
                     </td>
                 </tr>
@@ -105,4 +108,6 @@
         </table>
         {{ $records->fragment('records')->links('pagination') }}
     </section>
+
+    <section class="scroll"><h2>{{ __('Latest decisions on this list') }}</h2>@include('parts.decisions')</section>
 @endsection

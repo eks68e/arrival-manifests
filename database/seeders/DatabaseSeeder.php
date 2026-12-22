@@ -32,5 +32,7 @@ class DatabaseSeeder extends Seeder
         }
 
         fclose($file);
+
+        $this->call(DemoUserSeeder::class);
     }
 }

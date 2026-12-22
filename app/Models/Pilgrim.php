@@ -8,5 +8,5 @@ class Pilgrim extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'office_id' => 'integer'];
 }

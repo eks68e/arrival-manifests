@@ -7,6 +7,7 @@ use App\Enums\RecordStatus;
 use App\Importing\ManifestImporter;
 use App\Models\ImportRecord;
 use App\Models\RecordChange;
+use App\Support\Phrase;
 use App\Support\SourceRef;
 
 /** Puts what arrived next to what we made of it, for every value of a record. */
@@ -53,6 +54,7 @@ class RecordAudit
 
             $outcome = match (true) {
                 $problems->isNotEmpty() => FieldOutcome::Problem,
+                $changes->contains('kind', RecordChange::MANUAL) => FieldOutcome::Manual,
                 $changes->contains('kind', RecordChange::CORRECTION) => FieldOutcome::Fixed,
                 $changes->isNotEmpty() => FieldOutcome::Format,
                 $new === null && $isEmpty && in_array($field, self::OPTIONAL, true) => FieldOutcome::NotGiven,
@@ -63,7 +65,7 @@ class RecordAudit
 
             $lines[$field] = new AuditLine($field, $label, $isEmpty ? null : $old, $new, $outcome, [
                 ...$problems->map(fn ($issue) => $issue->code->label().': '.$issue->message())->values(),
-                ...$changes->map(fn ($change) => __($change->reason))->values(),
+                ...$changes->map(fn ($change) => Phrase::show($change->reason))->values(),
                 ...($outcome === FieldOutcome::Problem && $problems->isEmpty() ? [$this->missingBecause($field)] : []),
             ]);
         }
@@ -88,7 +90,8 @@ class RecordAudit
             RecordStatus::Duplicate => __('Same person as :row', ['row' => SourceRef::label($record->duplicateOf?->source_ref ?? '-')]),
             RecordStatus::Waiting, RecordStatus::Refused => $record->issues->map->message()->join(' '),
             RecordStatus::Fixed => $record->changes->where('kind', RecordChange::CORRECTION)->map(fn ($change) => __($change->reason))->unique()->join(__('; ')),
-            default => __('No problems'),
+            RecordStatus::Removed => (string) $record->removed_reason,
+            default => $record->changes->where('kind', RecordChange::MANUAL)->map(fn ($change) => Phrase::show($change->reason))->unique()->join(__('; ')) ?: __('No problems'),
         };
     }
 }

@@ -10,7 +10,6 @@
         header { background: #12403a; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         header button { background: transparent; border: 1px solid #8fb5ae; padding: 4px 12px; font-weight: 400; }
         header a { color: #fff; font-weight: 600; font-size: 17px; text-decoration: none; }
-        header .nav { font-weight: 400; font-size: 15px; margin-inline-end: auto; text-decoration: underline; }
         main { max-width: 1160px; margin: 0 auto; padding: 24px; }
         h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 12px; }
         a { color: #0b6b5d; } .muted { color: #5b6870; }
@@ -23,6 +22,18 @@
         .accepted { background: #dcf1e4; color: #14532d; } .fixed { background: #dbeafb; color: #17406d; } .waiting { background: #fdeec8; color: #6b4700; }
         .refused { background: #fbdcdc; color: #7c1d1d; } .duplicate { background: #e6e9eb; color: #3c474d; }
         .problem { background: #fdeec8; color: #6b4700; } .format, .unchanged, .not_given { background: #eef1f2; color: #46535a; } .unexplained { background: #7c1d1d; color: #fff; }
+        .removed { background: #e6e9eb; color: #3c474d; } .manual { background: #e9e0f7; color: #45237a; }
+        .narrow { max-width: 460px; margin-inline: auto; } .gap { margin-top: 28px; }
+        form.stack { display: grid; gap: 14px; justify-items: start; } form.stack > div { width: 100%; } form.stack input:not([type=radio]):not([type=checkbox]), form.stack select, textarea { width: 100%; }
+        textarea { font: inherit; padding: 7px 9px; border: 1px solid #b6c0c5; border-radius: 4px; }
+        .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 24px; align-items: start; } .action { width: 420px; max-width: 100%; margin-top: 8px; }
+        button.second { background: #fff; color: #7c1d1d; border: 1px solid #b98a8a; } a.button { display: inline-block; background: #0b6b5d; color: #fff; font-weight: 600; padding: 8px 16px; border-radius: 4px; text-decoration: none; }
+        details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; color: #0b6b5d; } fieldset { border: 0; padding: 0; margin: 0; } legend { font-size: 13px; font-weight: 600; padding: 0; } .choice { font-size: 15px; font-weight: 400; }
+        .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 14px; } .steps li { flex: 1 1 170px; padding: 8px 12px; border-radius: 4px; background: #eef1f2; color: #46535a; } .steps .done { background: #dcf1e4; color: #14532d; } .steps .now { background: #12403a; color: #fff; font-weight: 600; }
+        .old { text-decoration: line-through; color: #5b6870; margin-inline-end: 6px; }
+        nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-inline-end: auto; } nav a, .who { font-size: 15px !important; font-weight: 400 !important; } nav a { text-decoration: underline !important; } .who { color: #d5e6e2; } header { flex-wrap: wrap; }
+        :focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
         .audit { min-width: 860px; }
         form.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; } label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
         select, input { font: inherit; padding: 7px 9px; border: 1px solid #b6c0c5; border-radius: 4px; background: #fff; max-width: 100%; }
@@ -36,8 +47,22 @@
 </head>
 <body>
     <header>
-        <a href="{{ route('imports.index') }}">{{ __('Arrival Manifests') }}</a>
-        <a class="nav" href="{{ route('audit.index') }}">{{ __('Audit log') }}</a>
+        <a href="{{ url('/') }}">{{ __('Arrival Manifests') }}</a>
+        <nav>
+            @auth
+                @can('viewAny', \App\Models\ManifestImport::class)
+                    <a href="{{ route('audit.index') }}">{{ __('Audit log') }}</a>
+                    @can('settle-disputes')<a href="{{ route('disputes.index') }}">{{ __('Between offices') }}</a>@endcan
+                    <a href="{{ route('change-requests.index') }}">{{ __('Change requests') }}</a>
+                @endcan
+                @can('manage-users')<a href="{{ route('users.index') }}">{{ __('Users') }}</a>@endcan
+                <a href="{{ route('decisions.index') }}">{{ __('Decisions') }}</a>
+            @endauth
+        </nav>
+        @auth
+            <span class="who"><bdi>{{ auth()->user()->name }}</bdi> - {{ auth()->user()->role?->label() }}</span>
+            <form method="post" action="{{ route('logout') }}">@csrf<button>{{ __('Log out') }}</button></form>
+        @endauth
         @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $language)
             @if ($code !== app()->getLocale())
                 <form method="post" action="{{ route('language', $code) }}">@csrf<button lang="{{ $code }}">{{ $language }}</button></form>

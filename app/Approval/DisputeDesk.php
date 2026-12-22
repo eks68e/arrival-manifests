@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Approval;
+
+use App\Enums\DecisionAction;
+use App\Enums\IssueCode;
+use App\Enums\RecordStatus;
+use App\Importing\ListReconciler;
+use App\Models\ImportRecord;
+use App\Models\PassportRuling;
+use App\Models\RecordIssue;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/** Passports that more than one office lists. Only operations sees both sides and decides. */
+class DisputeDesk
+{
+    public function __construct(private readonly ListReconciler $reconciler, private readonly DecisionLog $log) {}
+
+    /** @return Collection<string, Collection<int, ImportRecord>> the rows of all sides, by passport */
+    public function open(): Collection
+    {
+        return $this->rows(RecordIssue::where('code', IssueCode::TwoOffices)
+            ->join('import_records', 'import_records.id', '=', 'record_issues.import_record_id')
+            ->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')
+            ->where('manifest_imports.is_current', true)->distinct()->pluck('passport_no'));
+    }
+
+    /** @return Collection<string, Collection<int, ImportRecord>> */
+    public function settled(): Collection
+    {
+        return $this->rows(PassportRuling::distinct()->pluck('passport_no'))->diffKeys($this->open());
+    }
+
+    public function settle(string $passport, int $officeId, User $by, string $reason): void
+    {
+        DB::transaction(function () use ($passport, $officeId, $by, $reason) {
+            $rows = $this->rows(collect([$passport]))->get($passport, collect());
+            $chosen = $rows->firstWhere('office_id', $officeId);
+
+            if (! $chosen || ($rows->pluck('office_id')->unique()->count() < 2 && PassportRuling::where('passport_no', $passport)->doesntExist())) {
+                throw new NotAllowedNow(__('This passport is no longer listed by two offices.'));
+            }
+
+            PassportRuling::where('passport_no', $passport)->update(['travels' => false]);
+            foreach ($rows->unique('office_id') as $row) {
+                PassportRuling::updateOrCreate(['passport_no' => $passport, 'office_id' => $row->office_id], ['travels' => $row->office_id === $officeId]);
+            }
+
+            $this->reconciler->run($chosen->import);
+
+            // Operations' reason may name both offices, so it is kept in a decision no office can see.
+            $this->log->record(DecisionAction::DisputeSettled, $by, $reason, details: [['field' => 'passport_no', 'old' => $passport, 'new' => $chosen->office->code]]);
+            foreach ($rows as $row) {
+                $this->log->record(DecisionAction::DisputeSettled, $by, $row->office_id === $officeId
+                    ? 'Operations decided that the pilgrim travels with this office.'
+                    : 'Operations decided that the pilgrim travels with another office.', $row->import, $row);
+            }
+        });
+    }
+
+    private function rows(Collection $passports): Collection
+    {
+        return ImportRecord::whereIn('passport_no', $passports)
+            ->whereRelation('import', 'is_current', true)
+            ->whereNotIn('status', [RecordStatus::Duplicate, RecordStatus::Removed])
+            ->with(['office', 'group', 'import', 'issues'])->orderBy('office_id')->get()->groupBy('passport_no');
+    }
+}

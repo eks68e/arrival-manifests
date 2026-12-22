@@ -2,6 +2,10 @@
 
 namespace App\Importing;
 
+use App\Approval\DecisionLog;
+use App\Approval\ListWorkflow;
+use App\Enums\DecisionAction;
+use App\Enums\ListStage;
 use App\Importing\Parsers\AnatoliaParser;
 use App\Importing\Parsers\IndusParser;
 use App\Importing\Parsers\ManifestParser;
@@ -11,6 +15,7 @@ use App\Models\ManifestImport;
 use App\Models\Office;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -29,21 +34,32 @@ class ManifestImporter
     public function __construct(
         private readonly PassportRepair $passports,
         private readonly ListReconciler $reconciler,
+        private readonly ListWorkflow $workflow,
+        private readonly DecisionLog $log,
     ) {}
 
     /**
      * A new file replaces the office's current list. Sending the current file again
      * changes nothing and returns the existing import (wasRecentlyCreated is false).
+     * Work done by hand on the current list is replaced only when the person says so.
      *
      * @throws ImportFailed
      */
-    public function import(Office $office, string $contents, string $filename): ManifestImport
+    public function import(Office $office, string $contents, string $filename, ?User $by = null, bool $replaceManualWork = false): ManifestImport
     {
         $hash = hash('sha256', $contents);
         $current = $office->currentImport()->first();
 
         if ($current?->sha256 === $hash) {
             return $current;
+        }
+
+        if ($current) {
+            $this->workflow->assertEditable($current);
+
+            if (! $replaceManualWork && $this->hasManualWork($current)) {
+                throw new ImportFailed(__('People have corrected or taken off records in the current list. A new file replaces that work. Tick the box to confirm.'));
+            }
         }
 
         $file = self::parserFor($office)->parse($contents);
@@ -56,7 +72,11 @@ class ManifestImporter
         $path = "manifests/{$office->code}/{$hash}";
         Storage::put($path, $contents);
 
-        return DB::transaction(function () use ($office, $filename, $hash, $path, $file, $rows) {
+        return DB::transaction(function () use ($office, $filename, $hash, $path, $file, $rows, $by) {
+            if ($current = $office->currentImport()->lockForUpdate()->first()) {
+                $this->workflow->assertEditable($current);
+            }
+
             $office->hasMany(ManifestImport::class)->update(['is_current' => false]);
 
             $import = ManifestImport::create([
@@ -64,12 +84,14 @@ class ManifestImporter
                 'filename' => $filename,
                 'sha256' => $hash,
                 'stored_path' => $path,
+                'stage' => ListStage::WithOffice,
                 'declared_total' => $file->declaredTotal,
                 'skipped_lines' => $file->skipped,
             ]);
 
             $this->save($import, $rows);
-            $this->reconciler->run($import);
+            $import->update(['people_summary' => $this->reconciler->run($import)]);
+            $this->log->record(DecisionAction::FileUploaded, $by, null, $import, details: [['field' => 'file', 'old' => null, 'new' => $filename]]);
 
             return $import;
         });
@@ -82,8 +104,37 @@ class ManifestImporter
         return new $parser;
     }
 
+    public function hasManualWork(ManifestImport $list): bool
+    {
+        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists();
+    }
+
+    /** The row as it arrived, with the cleaner for its file. @return array{RowCleaner, ParsedRow} */
+    public function sourceOf(ImportRecord $record): array
+    {
+        $file = self::parserFor($record->office)->parse(Storage::get($record->import->stored_path));
+
+        return [$this->cleanerFor($record->office, $file), $file->rows[$record->position - 1]];
+    }
+
+    public function cleanOne(RowCleaner $cleaner, ParsedRow $source): CleanRow
+    {
+        $row = $cleaner->clean($source);
+        $this->passports->apply([$row]);
+
+        return $row;
+    }
+
     /** @return list<CleanRow> */
     private function clean(Office $office, ParsedFile $file): array
+    {
+        $rows = array_map($this->cleanerFor($office, $file)->clean(...), $file->rows);
+        $this->passports->apply($rows);
+
+        return $rows;
+    }
+
+    private function cleanerFor(Office $office, ParsedFile $file): RowCleaner
     {
         $dates = [];
         foreach ($file->rows as $row) {
@@ -91,11 +142,7 @@ class ManifestImporter
             array_push($dates, ...array_column($row->passports, 'expires'));
         }
 
-        $cleaner = new RowCleaner($office, $office->groups->keyBy('code'), new DateReader($dates));
-        $rows = array_map($cleaner->clean(...), $file->rows);
-        $this->passports->apply($rows);
-
-        return $rows;
+        return new RowCleaner($office, $office->groups->keyBy('code'), new DateReader($dates));
     }
 
     /** @param list<CleanRow> $rows */

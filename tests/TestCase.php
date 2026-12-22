@@ -2,9 +2,35 @@
 
 namespace Tests;
 
+use App\Importing\ManifestImporter;
+use App\Models\ImportRecord;
+use App\Models\ManifestImport;
+use App\Models\Office;
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
-    //
+    protected const FILES = ['NHO' => 'office-a-manifest.csv', 'IHS' => 'office-b-manifest.csv', 'APO' => 'office-c-export.json'];
+
+    /** One of the seeded demo accounts: 'admin', 'operations', 'nho-entry', 'nho-supervisor' and so on. */
+    protected function user(string $name): User
+    {
+        return User::firstWhere('email', "{$name}@example.test");
+    }
+
+    protected function contents(string $office): string
+    {
+        return file_get_contents(base_path('data/'.self::FILES[$office]));
+    }
+
+    protected function import(string $office, ?string $contents = null): ManifestImport
+    {
+        return app(ManifestImporter::class)->import(Office::firstWhere('code', $office), $contents ?? $this->contents($office), self::FILES[$office]);
+    }
+
+    protected function record(string $office, string $ref): ImportRecord
+    {
+        return ImportRecord::whereRelation('office', 'code', $office)->whereRelation('import', 'is_current', true)->where('source_ref', $ref)->sole();
+    }
 }

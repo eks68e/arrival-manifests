@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Approval\NotAllowedNow;
 use App\Enums\RecordStatus;
 use App\Importing\ImportFailed;
 use App\Importing\ManifestImporter;
@@ -44,7 +45,7 @@ class ImportManifests extends Command
 
             try {
                 $import = $importer->import($office, file_get_contents($path), basename($path));
-            } catch (ImportFailed $e) {
+            } catch (ImportFailed|NotAllowedNow $e) {
                 $this->error("{$code}: {$e->getMessage()}");
 
                 return self::FAILURE;

@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ImportRecord extends Model
 {
+    use BelongsToOffice;
+
     protected $guarded = [];
 
     protected $casts = ['raw' => 'array', 'status' => RecordStatus::class];
@@ -16,11 +18,6 @@ class ImportRecord extends Model
     public function import(): BelongsTo
     {
         return $this->belongsTo(ManifestImport::class, 'manifest_import_id');
-    }
-
-    public function office(): BelongsTo
-    {
-        return $this->belongsTo(Office::class);
     }
 
     public function group(): BelongsTo
