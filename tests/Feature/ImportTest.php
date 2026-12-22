@@ -132,8 +132,9 @@ class ImportTest extends TestCase
         $this->assertFalse(Pilgrim::firstWhere('passport_no', 'C9672778')->is_active);
         foreach ([$this->record('NHO', 'Line 35'), $this->record('APO', 'APO-001386')] as $record) {
             $this->assertHasIssue($record, IssueCode::TwoOffices);
-            $this->assertStringNotContainsString('Anatolia', $record->issues->pluck('detail')->join(' '));
-            $this->assertStringNotContainsString('Nusantara', $record->issues->pluck('detail')->join(' '));
+            $message = $record->issues->map->message()->join(' ');
+            $this->assertStringNotContainsString('Anatolia', $message);
+            $this->assertStringNotContainsString('Nusantara', $message);
         }
         $this->assertCount(2, $this->record('NHO', 'Line 35')->statusChanges);
     }
@@ -168,8 +169,8 @@ class ImportTest extends TestCase
 
         $response->assertRedirect(route('imports.show', $import));
         $this->get(route('imports.index'))->assertOk()->assertSee('Nusantara Hajj Office');
-        $this->get(route('imports.show', $import))->assertOk()->assertSee('199 records arrived');
-        $this->get(route('imports.show', [$import, 'issue' => 'unknown_group']))->assertOk()->assertSee('4 found');
+        $this->get(route('imports.show', $import))->assertOk()->assertSee('Records that arrived: 199');
+        $this->get(route('imports.show', [$import, 'issue' => 'unknown_group']))->assertOk()->assertSee('Found: 4');
         $this->get(route('records.show', $this->record('NHO', 'Line 38')))->assertOk()->assertSee('C999213O')->assertSee('Letter O changed to zero');
     }
 

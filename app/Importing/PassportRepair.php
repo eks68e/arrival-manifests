@@ -39,7 +39,7 @@ class PassportRepair
                 $row->correct('passport_no', $number, $repaired, 'Letter O changed to zero: the same person appears with the correct number');
                 $row->values['passport_no'] = $repaired;
             } else {
-                $row->issue(IssueCode::PassportFormat, "\"{$number}\" does not look like a {$row->values['nationality']} passport number.");
+                $row->issue(IssueCode::PassportFormat, '":number" does not look like a :nationality passport number.', ['number' => $number, 'nationality' => $row->values['nationality']]);
             }
         }
     }

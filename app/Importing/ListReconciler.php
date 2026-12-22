@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class ListReconciler
 {
-    /** @var array<int, list<array{code: IssueCode, detail: string}>> */
+    /** @var array<int, list<array{code: IssueCode, detail: string, params: array<string, mixed>}>> */
     private array $issues = [];
 
     /** @var array<int, int> repeated record id => the record we kept */
@@ -56,7 +56,7 @@ class ListReconciler
 
         foreach ($repeated as $rows) {
             if ($this->countDistinct($rows, fn ($r) => Text::nameKey($r->name).'|'.$r->birth_date) > 1) {
-                $this->flag($rows, IssueCode::PassportShared, fn ($r) => 'These rows have the same passport but a different name or birth date: '.$this->refs($rows).'.');
+                $this->flag($rows, IssueCode::PassportShared, 'These rows have the same passport but a different name or birth date: :rows.', ['rows' => $this->refs($rows)]);
 
                 continue;
             }
@@ -67,7 +67,7 @@ class ListReconciler
                 $details = fn ($r) => implode('|', [$r->sex, $r->nationality, $r->mobile, $r->passport_expires]);
 
                 if ($this->countDistinct($sameGroup, $details) > 1) {
-                    $this->flag($sameGroup, IssueCode::RepeatedDetailsDiffer, fn ($r) => 'Which row is right? '.$this->refs($sameGroup).'.');
+                    $this->flag($sameGroup, IssueCode::RepeatedDetailsDiffer, 'Which row is right? :rows', ['rows' => $this->refs($sameGroup)]);
                 } else {
                     foreach ($sameGroup->slice(1) as $extra) {
                         $this->duplicateOf[$extra->id] = $sameGroup->first()->id;
@@ -78,8 +78,8 @@ class ListReconciler
             }
 
             if ($kept->count() > 1) {
-                $places = $kept->map(fn ($r) => ($r->group?->code ?? 'unknown group')." ({$r->source_ref})")->join(', ', ' and ');
-                $this->flag($kept, IssueCode::TwoGroups, fn ($r) => "This person is in {$places}. Which group is right?");
+                $places = $kept->map(fn ($r) => ($r->group?->code ?? '?')." ({$r->source_ref})")->values()->all();
+                $this->flag($kept, IssueCode::TwoGroups, 'This person is in more than one group: :places. Which one is right?', ['places' => $places]);
             }
         }
     }
@@ -91,7 +91,7 @@ class ListReconciler
             ->reject(fn (ImportRecord $r) => isset($this->duplicateOf[$r->id]))
             ->groupBy('passport_no')
             ->filter(fn (Collection $rows) => $rows->pluck('office_id')->unique()->count() > 1)
-            ->each(fn (Collection $rows) => $this->flag($rows, IssueCode::TwoOffices, fn ($r) => 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
+            ->each(fn (Collection $rows) => $this->flag($rows, IssueCode::TwoOffices, 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
     }
 
     private function status(ImportRecord $record): RecordStatus
@@ -125,7 +125,7 @@ class ListReconciler
                 continue;
             }
 
-            $this->flag($people, IssueCode::GroupOverCapacity, fn ($r) => "{$group->code} has {$group->capacity} places, but {$people->count()} people are ready to travel in it.");
+            $this->flag($people, IssueCode::GroupOverCapacity, ':group has :capacity places, but :count people are ready to travel in it.', ['group' => $group->code, 'capacity' => $group->capacity, 'count' => $people->count()]);
 
             foreach ($people as $person) {
                 $statuses[$person->id] = RecordStatus::Waiting;
@@ -140,7 +140,7 @@ class ListReconciler
         $rows = [];
         foreach ($this->issues as $id => $issues) {
             foreach ($issues as $issue) {
-                $rows[] = ['import_record_id' => $id, 'code' => $issue['code']->value, 'scope' => RecordIssue::LIST, 'detail' => $issue['detail']];
+                $rows[] = ['import_record_id' => $id, 'code' => $issue['code']->value, 'scope' => RecordIssue::LIST, 'detail' => $issue['detail'], 'params' => json_encode($issue['params'], JSON_UNESCAPED_UNICODE)];
             }
         }
 
@@ -215,10 +215,10 @@ class ListReconciler
         $cause->update(['people_summary' => $summary]);
     }
 
-    private function flag(Collection $records, IssueCode $code, callable $detail): void
+    private function flag(Collection $records, IssueCode $code, string $detail, array $params = []): void
     {
         foreach ($records as $record) {
-            $this->issues[$record->id][] = ['code' => $code, 'detail' => $detail($record)];
+            $this->issues[$record->id][] = ['code' => $code, 'detail' => $detail, 'params' => $params];
         }
     }
 
@@ -227,8 +227,9 @@ class ListReconciler
         return $records->map($key)->unique()->count();
     }
 
-    private function refs(Collection $records): string
+    /** @return list<string> */
+    private function refs(Collection $records): array
     {
-        return $records->pluck('source_ref')->join(', ', ' and ');
+        return $records->pluck('source_ref')->values()->all();
     }
 }

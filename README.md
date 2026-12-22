@@ -29,3 +29,7 @@ Run the tests with `php artisan test`.
 | `app/Importing/PassportRepair.php` | Letter O typed for zero, and passport patterns |
 | `app/Importing/ListReconciler.php` | Repeated people, two groups, two offices, capacity, final state |
 | `app/Importing/ManifestImporter.php` | Runs the steps in one transaction |
+
+## Languages
+
+The site is in English and Arabic (right to left). It starts in the browser's language, and the button at the top switches it. The translations are in `lang/ar.json`. A test fails if any text has no Arabic translation.

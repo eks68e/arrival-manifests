@@ -13,11 +13,11 @@ enum RecordStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Accepted => 'Accepted',
-            self::Fixed => 'Fixed by the system',
-            self::Waiting => 'Waiting for a person',
-            self::Refused => 'Refused',
-            self::Duplicate => 'Repeated row',
+            self::Accepted => __('Accepted'),
+            self::Fixed => __('Fixed by the system'),
+            self::Waiting => __('Waiting for a person'),
+            self::Refused => __('Refused'),
+            self::Duplicate => __('Repeated row'),
         };
     }
 

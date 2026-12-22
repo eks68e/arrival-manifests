@@ -40,7 +40,7 @@ abstract class CsvManifestParser implements ManifestParser
                 $skipped[] = ['line' => $number, 'reason' => 'Text above the column titles'];
             } elseif ($first === $this->totalLabel()) {
                 $total = (int) Text::digits($cells[1] ?? '');
-                $skipped[] = ['line' => $number, 'reason' => "Total line: the office says {$total}"];
+                $skipped[] = ['line' => $number, 'reason' => 'Total line: the office says :total', 'params' => ['total' => $total]];
             } elseif (count($cells) !== count($header)) {
                 $rows[] = new ParsedRow("Line {$number}", ['Line as sent' => $line], readable: false);
             } else {
@@ -49,7 +49,7 @@ abstract class CsvManifestParser implements ManifestParser
         }
 
         if ($header === null) {
-            throw new ImportFailed('This file does not have the columns this office uses. Did you choose the right office?');
+            throw new ImportFailed(__('This file does not have the columns this office uses. Did you choose the right office?'));
         }
 
         // The line break at the end of the file is not an empty line.
@@ -88,7 +88,7 @@ abstract class CsvManifestParser implements ManifestParser
         $missing = array_diff($columns, $header);
 
         if ($missing) {
-            throw new ImportFailed('These columns are missing: '.implode(', ', $missing));
+            throw new ImportFailed(__('These columns are missing: :columns', ['columns' => implode(', ', $missing)]));
         }
 
         return $header;

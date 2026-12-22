@@ -14,7 +14,7 @@ class CleanRow
     /** @var list<array{field: string, old_value: ?string, new_value: ?string, kind: string, reason: string}> */
     public array $changes = [];
 
-    /** @var list<array{code: IssueCode, detail: string}> */
+    /** @var list<array{code: IssueCode, detail: string, params: array<string, mixed>}> */
     public array $issues = [];
 
     public function __construct(public readonly ParsedRow $source) {}
@@ -29,9 +29,10 @@ class CleanRow
         $this->change($field, $old, $new, RecordChange::CORRECTION, $reason);
     }
 
-    public function issue(IssueCode $code, string $detail): void
+    /** @param array<string, mixed> $params values for the :names in the detail */
+    public function issue(IssueCode $code, string $detail, array $params = []): void
     {
-        $this->issues[] = ['code' => $code, 'detail' => $detail];
+        $this->issues[] = ['code' => $code, 'detail' => $detail, 'params' => $params];
     }
 
     private function change(string $field, mixed $old, ?string $new, string $kind, string $reason): void

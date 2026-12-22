@@ -46,8 +46,8 @@ class ImportController extends Controller
         }
 
         return redirect()->route('imports.show', $import)->with('message', $import->wasRecentlyCreated
-            ? 'The file was imported.'
-            : 'This exact file is already the current list. Nothing was changed.');
+            ? __('The file was imported.')
+            : __('This exact file is already the current list. Nothing was changed.'));
     }
 
     public function show(Request $request, ManifestImport $import): View

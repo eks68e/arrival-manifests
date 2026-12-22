@@ -1,66 +1,74 @@
 @extends('layout')
-@section('title', $record->name ?? $record->source_ref)
+@section('title', $record->name ?? \App\Support\SourceRef::label($record->source_ref))
 @section('content')
-    <p><a href="{{ route('imports.show', $record->import) }}">Back to {{ $record->import->office->name }}</a></p>
-    <h1>{{ $record->name ?? 'No name' }} <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
-    <p class="muted">{{ $record->source_ref }} in {{ $record->import->filename }}</p>
+    @php
+        $fields = [
+            'passport_no' => __('Passport'), 'passport_expires' => __('Passport expiry'), 'name' => __('Name'), 'name_ar' => __('Arabic name'),
+            'sex' => __('Sex'), 'birth_date' => __('Birth date'), 'nationality' => __('Nationality'), 'mobile' => __('Mobile (optional)'),
+            'group' => __('Group'), 'flight' => __('Flight'), 'arrival' => __('Arrival (Makkah time)'),
+        ];
+        $values = array_combine($fields, [
+            $record->passport_no, $record->passport_expires, $record->name, $record->name_ar,
+            $record->sex, $record->birth_date, $record->nationality, $record->mobile,
+            $record->group?->code, $record->group?->flight_no, $record->group?->arrival(),
+        ]);
+    @endphp
+    <p><a href="{{ route('imports.show', $record->import) }}">{{ __('Back to :office', ['office' => __($record->import->office->name)]) }}</a></p>
+    <h1>{{ $record->name ?? __('No name') }} <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
+    <p class="muted">{{ \App\Support\SourceRef::label($record->source_ref) }} - <bdi>{{ $record->import->filename }}</bdi></p>
 
     @if ($record->duplicateOf)
-        <section><h2>Repeated row</h2>This is the same person as <a href="{{ route('records.show', $record->duplicateOf) }}">{{ $record->duplicateOf->source_ref }}</a>, so it is not counted again.</section>
+        <section><h2>{{ __('Repeated row') }}</h2>{{ __('This is the same person as the row below, so it is not counted again.') }} <a href="{{ route('records.show', $record->duplicateOf) }}">{{ \App\Support\SourceRef::label($record->duplicateOf->source_ref) }}</a></section>
     @elseif ($record->issues->isNotEmpty())
         <section class="scroll">
-            <h2>What needs attention</h2>
+            <h2>{{ __('What needs attention') }}</h2>
             <table>
-                <tr><th>Problem</th><th>Details</th><th>Who settles it</th></tr>
-                @foreach ($record->issues as $issue)<tr><td>{{ $issue->code->label() }}</td><td>{{ $issue->detail }}</td><td>{{ $issue->code->whoSettles() }}</td></tr>@endforeach
+                <tr><th>{{ __('Problem') }}</th><th>{{ __('Details') }}</th><th>{{ __('Who settles it') }}</th></tr>
+                @foreach ($record->issues as $issue)<tr><td>{{ $issue->code->label() }}</td><td>{{ $issue->message() }}</td><td>{{ $issue->code->whoSettles() }}</td></tr>@endforeach
             </table>
         </section>
     @endif
     @if ($record->duplicates->isNotEmpty())
-        <section><h2>Also repeated in the file</h2>@foreach ($record->duplicates as $row)<a href="{{ route('records.show', $row) }}">{{ $row->source_ref }}</a> @endforeach</section>
+        <section><h2>{{ __('Also repeated in the file') }}</h2>@foreach ($record->duplicates as $row)<a href="{{ route('records.show', $row) }}">{{ \App\Support\SourceRef::label($row->source_ref) }}</a> @endforeach</section>
     @endif
 
     <div class="two">
         <section>
-            <h2>What arrived</h2>
+            <h2>{{ __('What arrived') }}</h2>
             <table>
                 @foreach ($record->raw as $column => $value)
-                    <tr><th>{{ $column }}</th><td class="value" dir="auto">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</td></tr>
+                    <tr><th><bdi>{{ $column }}</bdi></th><td><bdi class="value">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</bdi></td></tr>
                 @endforeach
             </table>
         </section>
         <section>
-            <h2>What the system made of it</h2>
+            <h2>{{ __('What the system made of it') }}</h2>
             <table>
-                @foreach ([
-                    'Passport' => $record->passport_no, 'Passport expiry' => $record->passport_expires, 'Name' => $record->name, 'Arabic name' => $record->name_ar,
-                    'Sex' => $record->sex, 'Birth date' => $record->birth_date, 'Nationality' => $record->nationality, 'Mobile (optional)' => $record->mobile,
-                    'Group' => $record->group?->code, 'Flight' => $record->group?->flight_no, 'Arrival (Makkah time)' => $record->group?->arrival(),
-                ] as $label => $value)
-                    <tr><th>{{ $label }}</th><td dir="auto">{{ $value ?? '-' }}</td></tr>
+                @foreach ($values as $label => $value)
+                    <tr><th>{{ $label }}</th><td><bdi>{{ $value ?? '-' }}</bdi></td></tr>
                 @endforeach
             </table>
         </section>
     </div>
 
     <section class="scroll">
-        <h2>What changed, and why</h2>
+        <h2>{{ __('What changed, and why') }}</h2>
         <table>
-            <tr><th>Value</th><th>Before</th><th>After</th><th>Type</th><th>Reason</th></tr>
+            <tr><th>{{ __('Value') }}</th><th>{{ __('Before') }}</th><th>{{ __('After') }}</th><th>{{ __('Type') }}</th><th>{{ __('Reason') }}</th></tr>
             @forelse ($record->changes as $change)
-                <tr><td>{{ str_replace('_', ' ', ucfirst($change->field)) }}</td><td class="value">{{ $change->old_value ?? 'empty' }}</td><td class="value">{{ $change->new_value ?? 'empty' }}</td><td>{{ $change->kind === 'correction' ? 'Fix' : 'Format only' }}</td><td>{{ $change->reason }}</td></tr>
+                <tr><td>{{ $fields[$change->field] ?? $change->field }}</td><td><bdi class="short">{{ $change->old_value ?? __('empty') }}</bdi></td><td><bdi class="short">{{ $change->new_value ?? __('empty') }}</bdi></td><td>{{ $change->kind === 'correction' ? __('Fix') : __('Format only') }}</td><td>{{ __($change->reason) }}</td></tr>
             @empty
-                <tr><td colspan="5">Nothing was changed.</td></tr>
+                <tr><td colspan="5">{{ __('Nothing was changed.') }}</td></tr>
             @endforelse
         </table>
     </section>
 
     <section class="scroll">
-        <h2>State history</h2>
+        <h2>{{ __('State history') }}</h2>
         <table>
-            <tr><th>When (Makkah time)</th><th>From</th><th>To</th></tr>
+            <tr><th>{{ __('When (Makkah time)') }}</th><th>{{ __('From') }}</th><th>{{ __('To') }}</th></tr>
             @foreach ($record->statusChanges as $change)
-                <tr><td>{{ $change->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</td><td>{{ $change->from_status?->label() ?? 'New' }}</td><td>{{ $change->to_status->label() }}</td></tr>
+                <tr><td>{{ $change->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</td><td>{{ $change->from_status?->label() ?? __('New') }}</td><td>{{ $change->to_status->label() }}</td></tr>
             @endforeach
         </table>
     </section>

@@ -16,7 +16,7 @@ class AnatoliaParser implements ManifestParser
         $data = json_decode(preg_replace('/^\xEF\xBB\xBF/', '', $contents), true);
 
         if (! is_array($data) || ($data['office']['code'] ?? null) !== 'APO' || ! is_array($data['groups'] ?? null)) {
-            throw new ImportFailed('This is not an export from the Anatolia booking system. Did you choose the right office?');
+            throw new ImportFailed(__('This is not an export from the Anatolia booking system. Did you choose the right office?'));
         }
 
         $rows = [];

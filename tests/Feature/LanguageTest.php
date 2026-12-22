@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Importing\ManifestImporter;
+use App\Models\ImportRecord;
+use App\Models\Office;
+use App\Models\RecordChange;
+use App\Models\RecordIssue;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class LanguageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    public function test_a_person_can_switch_language_and_it_is_remembered(): void
+    {
+        $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Office lists');
+
+        $this->from('/')->post(route('language', 'ar'))->assertRedirect('/');
+        $this->get('/')->assertSee('dir="rtl"', false)->assertSee('كشوف المكاتب')->assertDontSee('Office lists');
+
+        $this->from('/')->post(route('language', 'en'));
+        $this->get('/')->assertSee('Office lists');
+        $this->post('/language/fr')->assertNotFound();
+    }
+
+    public function test_the_browser_language_is_used_until_a_choice_is_made(): void
+    {
+        $this->withHeader('Accept-Language', 'ar-SA,ar;q=0.9')->get('/')->assertSee('كشوف المكاتب');
+    }
+
+    public function test_upload_errors_are_in_arabic(): void
+    {
+        $this->withSession(['locale' => 'ar'])->post(route('imports.store'), [])
+            ->assertSessionHasErrors(['file' => 'حقل الملف مطلوب.']);
+    }
+
+    public function test_every_text_in_the_code_has_an_arabic_translation(): void
+    {
+        foreach ([...File::allFiles(app_path()), ...File::allFiles(resource_path('views'))] as $file) {
+            preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)+)'/", $file->getContents(), $found);
+
+            foreach ($found[1] as $text) {
+                $this->assertTrue(Lang::hasForLocale($text, 'ar'), "No Arabic for \"{$text}\" in {$file->getFilename()}");
+            }
+        }
+    }
+
+    public function test_every_reason_from_the_real_files_is_shown_in_arabic(): void
+    {
+        Storage::fake();
+        foreach (['NHO' => 'office-a-manifest.csv', 'IHS' => 'office-b-manifest.csv', 'APO' => 'office-c-export.json'] as $code => $file) {
+            app(ManifestImporter::class)->import(Office::firstWhere('code', $code), file_get_contents(base_path("data/{$file}")), $file);
+        }
+
+        $texts = RecordChange::distinct()->pluck('reason')->merge(RecordIssue::distinct()->pluck('detail'));
+        foreach ($texts as $text) {
+            $this->assertTrue(Lang::hasForLocale($text, 'ar'), "No Arabic for \"{$text}\"");
+        }
+
+        $record = ImportRecord::whereRelation('office', 'code', 'IHS')->firstWhere('source_ref', 'Line 5');
+        $this->withSession(['locale' => 'ar'])->get(route('records.show', $record))
+            ->assertOk()
+            ->assertSee('هذا الشخص في أكثر من مجموعة: IHS-G1 (السطر 5)، IHS-G4 (السطر 94). أيها الصحيحة؟');
+        $this->get(route('imports.show', $record->manifest_import_id))->assertOk()->assertSee('صحّحه النظام');
+    }
+}

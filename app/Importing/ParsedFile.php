@@ -6,7 +6,7 @@ class ParsedFile
 {
     /**
      * @param  list<ParsedRow>  $rows
-     * @param  list<array{line: int, reason: string}>  $skipped  lines that are not people
+     * @param  list<array{line: int, reason: string, params?: array<string, mixed>}>  $skipped  lines that are not people
      */
     public function __construct(
         public readonly array $rows,

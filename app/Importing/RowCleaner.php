@@ -71,8 +71,13 @@ class RowCleaner
 
         $flight = $this->flightCode($row->source->fields['flight']);
         $sameFlight = $this->groups->first(fn (Group $g) => $g->flight_no === $flight);
-        $row->issue(IssueCode::UnknownGroup, ($code === '' ? 'No group was given.' : "Group \"{$code}\" is not in the operations list.")
-            .($sameFlight ? " Its flight {$flight} belongs to {$sameFlight->code}: is that the right group?" : ''));
+        $detail = match (true) {
+            $code === '' && $sameFlight !== null => 'No group was given. The flight :flight belongs to :match: is that the right group?',
+            $code === '' => 'No group was given.',
+            $sameFlight !== null => 'Group ":group" is not in the operations list. Its flight :flight belongs to :match: is that the right group?',
+            default => 'Group ":group" is not in the operations list.',
+        };
+        $row->issue(IssueCode::UnknownGroup, $detail, ['group' => $code, 'flight' => $flight, 'match' => $sameFlight?->code]);
 
         return null;
     }
@@ -123,7 +128,7 @@ class RowCleaner
 
         $sex
             ? $row->format('sex', $old, $sex, 'Written as M or F')
-            : $row->issue(IssueCode::MissingSex, 'The file says "'.Text::tidy($old).'", which does not tell us male or female.');
+            : $row->issue(IssueCode::MissingSex, 'The file says ":value", which does not tell us male or female.', ['value' => Text::tidy($old)]);
     }
 
     private function nationality(CleanRow $row): void
@@ -137,7 +142,7 @@ class RowCleaner
         } elseif (isset(self::MISSPELT_NATIONALITY[$key])) {
             $row->correct('nationality', $old, self::MISSPELT_NATIONALITY[$key], 'Misspelt country name corrected');
         } else {
-            $row->issue(IssueCode::UnknownNationality, "We do not recognise \"{$key}\" as a nationality.");
+            $row->issue(IssueCode::UnknownNationality, 'We do not recognise ":value" as a nationality.', ['value' => Text::tidy($old)]);
         }
     }
 
@@ -155,7 +160,7 @@ class RowCleaner
         $read = $this->dates->read($old);
 
         if (! $read) {
-            $row->issue(IssueCode::UnclearDate, "The birth date \"{$old}\" cannot be read with certainty.");
+            $row->issue(IssueCode::UnclearDate, 'The birth date ":value" cannot be read with certainty.', ['value' => Text::tidy($old)]);
 
             return;
         }
@@ -164,7 +169,9 @@ class RowCleaner
         $oldest = ((int) substr($arrival, 0, 4) - self::OLDEST_AGE).substr($arrival, 4);
 
         if ($read['date'] > $arrival || $read['date'] < $oldest) {
-            $row->issue(IssueCode::ImpossibleBirthDate, "The birth date {$read['date']} ".($read['date'] > $arrival ? 'is after the arrival day.' : 'would make this person older than '.self::OLDEST_AGE.'.'));
+            $read['date'] > $arrival
+                ? $row->issue(IssueCode::ImpossibleBirthDate, 'The birth date :date is after the arrival day.', ['date' => $read['date']])
+                : $row->issue(IssueCode::ImpossibleBirthDate, 'The birth date :date would make this person older than :age.', ['date' => $read['date'], 'age' => self::OLDEST_AGE]);
 
             return;
         }
@@ -236,7 +243,7 @@ class RowCleaner
         if (! $chosen['expiry']) {
             $this->isBlank($chosen['old_expiry'])
                 ? $row->issue(IssueCode::MissingExpiry, 'No passport expiry date was given.')
-                : $row->issue(IssueCode::UnclearDate, "The passport expiry \"{$chosen['old_expiry']}\" cannot be read with certainty.");
+                : $row->issue(IssueCode::UnclearDate, 'The passport expiry ":value" cannot be read with certainty.', ['value' => Text::tidy($chosen['old_expiry'])]);
 
             return;
         }
@@ -245,7 +252,7 @@ class RowCleaner
         $this->recordDate($row, 'passport_expires', $chosen['old_expiry'], $chosen['expiry']);
 
         if ($group && $chosen['expiry']['date'] < $group->arrivalDate()) {
-            $row->issue(IssueCode::PassportExpired, "The passport expires on {$chosen['expiry']['date']}, before arrival on {$group->arrivalDate()}.");
+            $row->issue(IssueCode::PassportExpired, 'The passport expires on :expiry, before arrival on :arrival.', ['expiry' => $chosen['expiry']['date'], 'arrival' => $group->arrivalDate()]);
         }
     }
 
@@ -260,7 +267,7 @@ class RowCleaner
             : $passports;
 
         if (count($valid) > 1) {
-            $row->issue(IssueCode::SeveralPassports, 'Which passport will be used? '.implode(', ', array_column($valid, 'number')));
+            $row->issue(IssueCode::SeveralPassports, 'Which passport will be used? :numbers', ['numbers' => array_column($valid, 'number')]);
 
             return null;
         }

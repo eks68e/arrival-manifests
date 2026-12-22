@@ -49,7 +49,7 @@ class ManifestImporter
         $file = $this->parser($office)->parse($contents);
 
         if ($file->rows === []) {
-            throw new ImportFailed('There are no pilgrims in this file.');
+            throw new ImportFailed(__('There are no pilgrims in this file.'));
         }
 
         $rows = $this->clean($office, $file);
@@ -77,7 +77,7 @@ class ManifestImporter
 
     private function parser(Office $office): ManifestParser
     {
-        $parser = self::PARSERS[$office->code] ?? throw new ImportFailed("No file layout is set up for {$office->name}.");
+        $parser = self::PARSERS[$office->code] ?? throw new ImportFailed(__('No file layout is set up for :office.', ['office' => __($office->name)]));
 
         return new $parser;
     }
@@ -121,6 +121,7 @@ class ManifestImporter
                     'code' => $issue['code']->value,
                     'scope' => RecordIssue::RECORD,
                     'detail' => $issue['detail'],
+                    'params' => json_encode($issue['params'], JSON_UNESCAPED_UNICODE),
                 ];
             }
         }

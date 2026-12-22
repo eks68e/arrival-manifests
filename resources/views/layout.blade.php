@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') - Arrival Manifests</title>
+    <title>@yield('title') - {{ __('Arrival Manifests') }}</title>
     <style>
         * { box-sizing: border-box; }
-        body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #f4f6f7; color: #1b2429; margin: 0; }
-        header { background: #12403a; padding: 14px 24px; }
+        body { font: 15px/1.5 "Segoe UI", Tahoma, system-ui, sans-serif; background: #f4f6f7; color: #1b2429; margin: 0; }
+        header { background: #12403a; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        header button { background: transparent; border: 1px solid #8fb5ae; padding: 4px 12px; font-weight: 400; }
         header a { color: #fff; font-weight: 600; font-size: 17px; text-decoration: none; }
         main { max-width: 1160px; margin: 0 auto; padding: 24px; }
         h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 12px; }
@@ -26,11 +27,19 @@
         .notice { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; } .ok { background: #dcf1e4; } .bad { background: #fbdcdc; }
         .pagination { display: flex; gap: 12px; list-style: none; padding: 0; }
         pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font-size: 13px; }
+        .short { white-space: nowrap; }
         .value { white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
-    <header><a href="{{ route('imports.index') }}">Arrival Manifests</a></header>
+    <header>
+        <a href="{{ route('imports.index') }}">{{ __('Arrival Manifests') }}</a>
+        @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $language)
+            @if ($code !== app()->getLocale())
+                <form method="post" action="{{ route('language', $code) }}">@csrf<button lang="{{ $code }}">{{ $language }}</button></form>
+            @endif
+        @endforeach
+    </header>
     <main>
         @if (session('message'))<div class="notice ok" role="status">{{ session('message') }}</div>@endif
         @if ($errors->any())<div class="notice bad" role="alert">{{ $errors->first() }}</div>@endif

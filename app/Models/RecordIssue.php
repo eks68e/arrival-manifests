@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\IssueCode;
+use App\Support\SourceRef;
 use Illuminate\Database\Eloquent\Model;
 
 class RecordIssue extends Model
@@ -13,7 +14,18 @@ class RecordIssue extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['code' => IssueCode::class];
+    protected $casts = ['code' => IssueCode::class, 'params' => 'array'];
 
     public $timestamps = false;
+
+    /** The detail as a full sentence in the current language. */
+    public function message(): string
+    {
+        $params = array_map(
+            fn ($value) => is_array($value) ? implode(__(', '), array_map(SourceRef::label(...), $value)) : $value,
+            $this->params ?? [],
+        );
+
+        return __($this->detail, $params);
+    }
 }

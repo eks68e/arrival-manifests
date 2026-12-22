@@ -26,24 +26,24 @@ enum IssueCode: string
     public function label(): string
     {
         return match ($this) {
-            self::UnreadableRow => 'Row cannot be read',
-            self::MissingPassport => 'Passport number is missing',
-            self::PassportFormat => 'Passport number looks wrong',
-            self::SeveralPassports => 'More than one valid passport',
-            self::MissingExpiry => 'Passport expiry date is missing',
-            self::PassportExpired => 'Passport expires before arrival',
-            self::MissingName => 'Name is missing',
-            self::MissingSex => 'Sex is missing or unknown',
-            self::MissingBirthDate => 'Birth date is missing',
-            self::ImpossibleBirthDate => 'Birth date is not possible',
-            self::UnclearDate => 'Date cannot be read with certainty',
-            self::UnknownNationality => 'Nationality is missing or unknown',
-            self::UnknownGroup => 'Group does not exist for this office',
-            self::TwoGroups => 'Same person is in two groups',
-            self::PassportShared => 'Two people share one passport number',
-            self::RepeatedDetailsDiffer => 'Repeated rows have different details',
-            self::TwoOffices => 'Another office lists the same passport',
-            self::GroupOverCapacity => 'Group has more people than places',
+            self::UnreadableRow => __('Row cannot be read'),
+            self::MissingPassport => __('Passport number is missing'),
+            self::PassportFormat => __('Passport number looks wrong'),
+            self::SeveralPassports => __('More than one valid passport'),
+            self::MissingExpiry => __('Passport expiry date is missing'),
+            self::PassportExpired => __('Passport expires before arrival'),
+            self::MissingName => __('Name is missing'),
+            self::MissingSex => __('Sex is missing or unknown'),
+            self::MissingBirthDate => __('Birth date is missing'),
+            self::ImpossibleBirthDate => __('Birth date is not possible'),
+            self::UnclearDate => __('Date cannot be read with certainty'),
+            self::UnknownNationality => __('Nationality is missing or unknown'),
+            self::UnknownGroup => __('Group does not exist for this office'),
+            self::TwoGroups => __('Same person is in two groups'),
+            self::PassportShared => __('Two people share one passport number'),
+            self::RepeatedDetailsDiffer => __('Repeated rows have different details'),
+            self::TwoOffices => __('Another office lists the same passport'),
+            self::GroupOverCapacity => __('Group has more people than places'),
         };
     }
 
@@ -55,9 +55,9 @@ enum IssueCode: string
     public function whoSettles(): string
     {
         return match ($this) {
-            self::TwoOffices => 'Operations',
-            self::GroupOverCapacity => 'Office proposes, operations confirms',
-            default => 'Office',
+            self::TwoOffices => __('Operations'),
+            self::GroupOverCapacity => __('Office proposes, operations confirms'),
+            default => __('Office'),
         };
     }
 }
