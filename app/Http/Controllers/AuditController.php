@@ -35,7 +35,7 @@ class AuditController extends Controller
     {
         return response($workbook->build($this->records($this->filters($request))->get()), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="audit-log.xlsx"',
+            'Content-Disposition' => 'attachment; filename="audit-details.xlsx"',
         ]);
     }
 

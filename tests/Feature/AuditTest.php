@@ -35,6 +35,10 @@ class AuditTest extends TestCase
         foreach ($records as $record) {
             foreach (app(RecordAudit::class)->lines($record) as $line) {
                 $this->assertNotSame(FieldOutcome::Unexplained, $line->outcome, "{$record->source_ref} {$line->field}: {$line->before} became {$line->after}");
+
+                if (! in_array($line->outcome, [FieldOutcome::Unchanged, FieldOutcome::NotGiven], true)) {
+                    $this->assertNotEmpty($line->reasons, "{$record->source_ref} {$line->field} has no reason");
+                }
             }
         }
     }
@@ -63,11 +67,13 @@ class AuditTest extends TestCase
 
     public function test_the_excel_file_can_be_downloaded(): void
     {
-        $response = $this->get(route('audit.export', ['office' => 'NHO']))->assertOk()->assertDownload('audit-log.xlsx');
+        $response = $this->get(route('audit.export', ['office' => 'NHO']))->assertOk()->assertDownload('audit-details.xlsx');
 
         $this->assertStringStartsWith("PK\x03\x04", $response->getContent());
         $this->assertStringContainsString('006282170176895', $response->getContent());
         $this->assertStringNotContainsString('APO-001200', $response->getContent());
+        $this->assertStringContainsString('The passport expires on 2026-07-06, before arrival on 2027-05-01.', $response->getContent());
+        $this->assertStringContainsString('Same person as Line 4<', $response->getContent());
     }
 
     private function lines(string $office, string $ref): array

@@ -183,6 +183,10 @@
     "Summary": "الملخص",
     "Confirmed pilgrims": "الحجاج المؤكدون",
     "Before and after": "قبل وبعد",
-    "Every change": "كل التغييرات",
-    "Expiry date of the passport that is used": "تاريخ انتهاء الجواز المستخدم"
+    "Expiry date of the passport that is used": "تاريخ انتهاء الجواز المستخدم",
+    "Final state": "الحالة النهائية",
+    "Reason in detail": "السبب بالتفصيل",
+    "Waiting and refused": "المنتظر والمرفوض",
+    "Used once the passport number is settled": "يُعتمد بعد تحديد رقم الجواز",
+    "See the reason for the state of this record": "انظر سبب حالة هذا السجل"
 }

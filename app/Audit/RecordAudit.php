@@ -62,13 +62,23 @@ class RecordAudit
             };
 
             $lines[$field] = new AuditLine($field, $label, $isEmpty ? null : $old, $new, $outcome, [
-                ...$problems->map(fn ($issue) => $issue->code->label())->values(),
+                ...$problems->map(fn ($issue) => $issue->code->label().': '.$issue->message())->values(),
                 ...$changes->map(fn ($change) => __($change->reason))->values(),
-                ...($new === null && in_array($field, ['flight', 'arrival'], true) ? [__('Known once the group is settled')] : []),
+                ...($outcome === FieldOutcome::Problem && $problems->isEmpty() ? [$this->missingBecause($field)] : []),
             ]);
         }
 
         return $lines;
+    }
+
+    /** Some values are empty only because another value has to be settled first. */
+    private function missingBecause(string $field): string
+    {
+        return match ($field) {
+            'flight', 'arrival' => __('Known once the group is settled'),
+            'passport_expires' => __('Used once the passport number is settled'),
+            default => __('See the reason for the state of this record'),
+        };
     }
 
     /** Why the record has its state, in one line. */

@@ -12,7 +12,7 @@ namespace App\Audit;
 class XlsxFile
 {
     /** Cell colours by name, in the order they are written to the style sheet. */
-    private const COLOURS = ['accepted' => 'DCF1E4', 'fixed' => 'DBEAFB', 'waiting' => 'FDEEC8', 'refused' => 'FBDCDC', 'duplicate' => 'E6E9EB', 'problem' => 'FDEEC8'];
+    private const COLOURS = ['accepted' => 'DCF1E4', 'fixed' => 'DBEAFB', 'waiting' => 'FDEEC8', 'refused' => 'FBDCDC', 'duplicate' => 'E6E9EB', 'problem' => 'FDEEC8', 'format' => 'EEF1F2'];
 
     private const HEADER = 1;
 
@@ -67,9 +67,9 @@ class XlsxFile
             $columns .= "<col min=\"{$number}\" max=\"{$number}\" width=\"{$width}\" customWidth=\"1\"/>";
         }
 
-        $rows = $this->rowXml(1, array_map(fn ($title) => [$title, 'header'], $sheet['header']));
+        $rows = $this->rowXml(1, array_map(fn ($title) => [$title, 'header'], $sheet['header']), $sheet['widths']);
         foreach ($sheet['rows'] as $index => $row) {
-            $rows .= $this->rowXml($index + 2, $row);
+            $rows .= $this->rowXml($index + 2, $row, $sheet['widths']);
         }
 
         $rtl = $this->rightToLeft ? ' rightToLeft="1"' : '';
@@ -83,9 +83,11 @@ class XlsxFile
             ."<cols>{$columns}</cols><sheetData>{$rows}</sheetData><autoFilter ref=\"{$range}\"/></worksheet>";
     }
 
-    private function rowXml(int $number, array $cells): string
+    /** Excel does not make rows taller for wrapped text when it opens a file, so the height is set here. */
+    private function rowXml(int $number, array $cells, array $widths): string
     {
         $xml = '';
+        $textLines = 1;
         foreach (array_values($cells) as $index => $cell) {
             [$value, $colour] = is_array($cell) ? $cell : [$cell, null];
             $style = match (true) {
@@ -94,6 +96,7 @@ class XlsxFile
                 default => self::WRAPPED,
             };
             $ref = $this->column($index).$number;
+            $textLines = max($textLines, (int) ceil(mb_strlen((string) $value) * 1.15 / $widths[$index]));
 
             $xml .= match (true) {
                 $value === null || $value === '' => "<c r=\"{$ref}\" s=\"{$style}\"/>",
@@ -102,7 +105,9 @@ class XlsxFile
             };
         }
 
-        return "<row r=\"{$number}\">{$xml}</row>";
+        $height = 15 * $textLines + 3;
+
+        return "<row r=\"{$number}\" ht=\"{$height}\" customHeight=\"1\">{$xml}</row>";
     }
 
     private function stylesXml(string $namespace): string
@@ -112,18 +117,18 @@ class XlsxFile
         // Number format 49 is "Text": Excel keeps the value as text even after someone edits the cell.
         $formats = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             ."<xf numFmtId=\"49\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyAlignment=\"1\">{$align}</xf>"
-            ."<xf numFmtId=\"49\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\">{$align}</xf>";
+            ."<xf numFmtId=\"49\" fontId=\"0\" fillId=\"0\" borderId=\"1\" applyBorder=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyAlignment=\"1\">{$align}</xf>";
 
         foreach (array_values(self::COLOURS) as $index => $colour) {
             $fill = $index + 3;
             $fills .= "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF{$colour}\"/></patternFill></fill>";
-            $formats .= "<xf numFmtId=\"49\" fontId=\"0\" fillId=\"{$fill}\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyAlignment=\"1\">{$align}</xf>";
+            $formats .= "<xf numFmtId=\"49\" fontId=\"0\" fillId=\"{$fill}\" borderId=\"1\" applyBorder=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyAlignment=\"1\">{$align}</xf>";
         }
 
         $count = count(self::COLOURS) + 3;
 
         return "<styleSheet xmlns=\"{$namespace}\"><fonts count=\"2\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/></font></fonts>"
-            ."<fills count=\"{$count}\">{$fills}</fills><borders count=\"1\"><border/></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"{$count}\">{$formats}</cellXfs></styleSheet>";
+            ."<fills count=\"{$count}\">{$fills}</fills><borders count=\"2\"><border/><border><left/><right/><top/><bottom style=\"thin\"><color rgb=\"FFD5DBDE\"/></bottom></border></borders><cellStyleXfs count=\"1\"><xf/></cellStyleXfs><cellXfs count=\"{$count}\">{$formats}</cellXfs></styleSheet>";
     }
 
     /** 0 => A, 26 => AA */
