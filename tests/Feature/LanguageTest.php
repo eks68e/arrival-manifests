@@ -71,4 +71,13 @@ class LanguageTest extends TestCase
             ->assertSee('هذا الشخص في أكثر من مجموعة: IHS-G1 (السطر 5)، IHS-G4 (السطر 94). أيها الصحيحة؟');
         $this->get(route('imports.show', $record->manifest_import_id))->assertOk()->assertSee('صحّحه النظام');
     }
+
+    public function test_dates_keep_their_order_inside_arabic_sentences(): void
+    {
+        $issue = new RecordIssue(['detail' => 'The birth date :date is after the arrival day.', 'params' => ['date' => '2029-07-28']]);
+
+        $this->assertSame('The birth date 2029-07-28 is after the arrival day.', $issue->message());
+        app()->setLocale('ar');
+        $this->assertStringContainsString("\u{200E}2029-07-28\u{200E}", $issue->message());
+    }
 }
