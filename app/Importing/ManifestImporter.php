@@ -46,7 +46,7 @@ class ManifestImporter
             return $current;
         }
 
-        $file = $this->parser($office)->parse($contents);
+        $file = self::parserFor($office)->parse($contents);
 
         if ($file->rows === []) {
             throw new ImportFailed(__('There are no pilgrims in this file.'));
@@ -75,7 +75,7 @@ class ManifestImporter
         });
     }
 
-    private function parser(Office $office): ManifestParser
+    public static function parserFor(Office $office): ManifestParser
     {
         $parser = self::PARSERS[$office->code] ?? throw new ImportFailed(__('No file layout is set up for :office.', ['office' => __($office->name)]));
 

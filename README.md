@@ -33,3 +33,7 @@ Run the tests with `php artisan test`.
 ## Languages
 
 The site is in English and Arabic (right to left). It starts in the browser's language, and the button at the top switches it. The translations are in `lang/ar.json`. A test fails if any text has no Arabic translation.
+
+## Audit log
+
+`/audit` shows every record with each value before and after, its state and the reason for every change. The link on that page downloads the same log as an Excel file. A test fails if any value changes without a recorded reason.

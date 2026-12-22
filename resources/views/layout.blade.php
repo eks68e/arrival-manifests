@@ -10,6 +10,7 @@
         header { background: #12403a; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         header button { background: transparent; border: 1px solid #8fb5ae; padding: 4px 12px; font-weight: 400; }
         header a { color: #fff; font-weight: 600; font-size: 17px; text-decoration: none; }
+        header .nav { font-weight: 400; font-size: 15px; margin-inline-end: auto; text-decoration: underline; }
         main { max-width: 1160px; margin: 0 auto; padding: 24px; }
         h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 12px; }
         a { color: #0b6b5d; } .muted { color: #5b6870; }
@@ -21,6 +22,8 @@
         .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; }
         .accepted { background: #dcf1e4; color: #14532d; } .fixed { background: #dbeafb; color: #17406d; } .waiting { background: #fdeec8; color: #6b4700; }
         .refused { background: #fbdcdc; color: #7c1d1d; } .duplicate { background: #e6e9eb; color: #3c474d; }
+        .problem { background: #fdeec8; color: #6b4700; } .format, .unchanged, .not_given { background: #eef1f2; color: #46535a; } .unexplained { background: #7c1d1d; color: #fff; }
+        .audit { min-width: 860px; }
         form.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; } label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
         select, input { font: inherit; padding: 7px 9px; border: 1px solid #b6c0c5; border-radius: 4px; background: #fff; max-width: 100%; }
         button { font: inherit; font-weight: 600; padding: 8px 16px; border: 0; border-radius: 4px; background: #0b6b5d; color: #fff; cursor: pointer; }
@@ -34,6 +37,7 @@
 <body>
     <header>
         <a href="{{ route('imports.index') }}">{{ __('Arrival Manifests') }}</a>
+        <a class="nav" href="{{ route('audit.index') }}">{{ __('Audit log') }}</a>
         @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $language)
             @if ($code !== app()->getLocale())
                 <form method="post" action="{{ route('language', $code) }}">@csrf<button lang="{{ $code }}">{{ $language }}</button></form>

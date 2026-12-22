@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Audit\RecordAudit;
+use App\Enums\FieldOutcome;
+use App\Importing\ManifestImporter;
+use App\Models\ImportRecord;
+use App\Models\Office;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AuditTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake();
+
+        foreach (['NHO' => 'office-a-manifest.csv', 'IHS' => 'office-b-manifest.csv', 'APO' => 'office-c-export.json'] as $code => $file) {
+            app(ManifestImporter::class)->import(Office::firstWhere('code', $code), file_get_contents(base_path("data/{$file}")), $file);
+        }
+    }
+
+    public function test_no_value_in_the_real_files_changed_without_a_recorded_reason(): void
+    {
+        $records = ImportRecord::with(['office', 'group', 'changes', 'issues'])->get();
+        $this->assertCount(567, $records);
+
+        foreach ($records as $record) {
+            foreach (app(RecordAudit::class)->lines($record) as $line) {
+                $this->assertNotSame(FieldOutcome::Unexplained, $line->outcome, "{$record->source_ref} {$line->field}: {$line->before} became {$line->after}");
+            }
+        }
+    }
+
+    public function test_a_line_shows_the_value_before_and_after(): void
+    {
+        $lines = $this->lines('NHO', 'Line 30');
+        $this->assertSame(['c 0422649', 'C0422649', FieldOutcome::Format], [$lines['passport_no']->before, $lines['passport_no']->after, $lines['passport_no']->outcome]);
+        $this->assertSame(['2027-05-05 06:30', '2027-05-04 06:30', FieldOutcome::Fixed], [$lines['arrival']->before, $lines['arrival']->after, $lines['arrival']->outcome]);
+        $this->assertSame(FieldOutcome::Unchanged, $lines['birth_date']->outcome);
+
+        $twoPassports = $this->lines('APO', 'APO-001234');
+        $this->assertSame('U81262488, U86486245', $twoPassports['passport_no']->before);
+        $this->assertSame('2028-06-13', $twoPassports['passport_expires']->after);
+
+        $impossible = $this->lines('NHO', 'Line 135')['birth_date'];
+        $this->assertSame(['2031-07-21', null, FieldOutcome::Problem], [$impossible->before, $impossible->after, $impossible->outcome]);
+    }
+
+    public function test_the_page_filters_records(): void
+    {
+        $this->get(route('audit.index'))->assertOk()->assertSee('Found: 567');
+        $this->get(route('audit.index', ['office' => 'NHO', 'status' => 'refused']))->assertOk()->assertSee('Found: 4');
+        $this->get(route('audit.index', ['kind' => 'correction', 'field' => 'arrival']))->assertOk()->assertSee('Found: 48');
+    }
+
+    public function test_the_excel_file_can_be_downloaded(): void
+    {
+        $response = $this->get(route('audit.export', ['office' => 'NHO']))->assertOk()->assertDownload('audit-log.xlsx');
+
+        $this->assertStringStartsWith("PK\x03\x04", $response->getContent());
+        $this->assertStringContainsString('006282170176895', $response->getContent());
+        $this->assertStringNotContainsString('APO-001200', $response->getContent());
+    }
+
+    private function lines(string $office, string $ref): array
+    {
+        return app(RecordAudit::class)->lines(ImportRecord::whereRelation('office', 'code', $office)->firstWhere('source_ref', $ref));
+    }
+}

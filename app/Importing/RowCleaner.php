@@ -272,12 +272,15 @@ class RowCleaner
             return null;
         }
 
+        $listed = $passports;
+
         // One valid passport: use it. None valid: keep the newest, which is then refused as expired.
         usort($passports, fn ($a, $b) => ($b['expiry']['date'] ?? '') <=> ($a['expiry']['date'] ?? ''));
         $chosen = $valid[0] ?? $passports[0];
 
         if ($valid) {
-            $row->correct('passport_no', implode(', ', array_column($passports, 'number')), $chosen['number'], 'Two passports listed: used the only one valid on arrival');
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid on arrival');
+            $row->correct('passport_expires', implode(', ', array_column($listed, 'old_expiry')), $chosen['expiry']['date'], 'Expiry date of the passport that is used');
         }
 
         return $chosen;

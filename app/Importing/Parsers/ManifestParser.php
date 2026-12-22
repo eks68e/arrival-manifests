@@ -10,4 +10,12 @@ interface ManifestParser
 {
     /** @throws ImportFailed when the file is not in this office's layout */
     public function parse(string $contents): ParsedFile;
+
+    /**
+     * The untouched values of a saved record, under our field names.
+     *
+     * @param  array<mixed>  $raw  what ParsedRow::$raw held
+     * @return array<string, ?string>
+     */
+    public function originals(array $raw): array;
 }

@@ -29,6 +29,25 @@ class AnatoliaParser implements ManifestParser
         return new ParsedFile($rows);
     }
 
+    public function originals(array $raw): array
+    {
+        $passports = array_filter($raw['docs'] ?? [], fn ($doc) => ($doc['type'] ?? null) === 'passport');
+        $text = fn (mixed $value) => $value === null ? null : (string) $value;
+
+        return [
+            'passport_no' => implode(', ', array_column($passports, 'no')),
+            'passport_expires' => implode(', ', array_column($passports, 'expires')),
+            'name' => ($raw['name']['first'] ?? '').' '.($raw['name']['last'] ?? ''),
+            'sex' => $text($raw['sex'] ?? null),
+            'birth_date' => $text($raw['birth'] ?? null),
+            'nationality' => $text($raw['nat'] ?? null),
+            'mobile' => $text($raw['contact']['mobile'] ?? null),
+            'group' => $text($raw['group'] ?? null),
+            'flight' => $text($raw['flight']['no'] ?? null),
+            'arrival' => $text($raw['flight']['arrives'] ?? null),
+        ];
+    }
+
     private function row(array $group, array $member, int $position): ParsedRow
     {
         $flight = ['no' => $group['flight']['no'] ?? null, 'arrives' => $group['flight']['arrives'] ?? null];

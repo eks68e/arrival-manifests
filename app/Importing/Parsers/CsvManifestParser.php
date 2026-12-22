@@ -60,6 +60,14 @@ abstract class CsvManifestParser implements ManifestParser
         return new ParsedFile($rows, $skipped, $total);
     }
 
+    public function originals(array $raw): array
+    {
+        $values = array_map(fn (string $column) => $raw[$column] ?? null, $this->columns());
+        $values['arrival'] = isset($values['arrival_date']) ? $values['arrival_date'].' '.$values['arrival_time'] : null;
+
+        return $values;
+    }
+
     private function row(int $number, array $raw, array $columns): ParsedRow
     {
         $value = fn (string $field) => isset($columns[$field]) ? $raw[$columns[$field]] : null;

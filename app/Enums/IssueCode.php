@@ -52,6 +52,21 @@ enum IssueCode: string
         return $this === self::PassportExpired;
     }
 
+    /** The value the problem is about, or null when it is the whole row. */
+    public function field(): ?string
+    {
+        return match ($this) {
+            self::MissingPassport, self::PassportFormat, self::SeveralPassports, self::PassportShared, self::TwoOffices => 'passport_no',
+            self::MissingExpiry, self::PassportExpired => 'passport_expires',
+            self::MissingName => 'name',
+            self::MissingSex => 'sex',
+            self::MissingBirthDate, self::ImpossibleBirthDate => 'birth_date',
+            self::UnknownNationality => 'nationality',
+            self::UnknownGroup, self::TwoGroups, self::GroupOverCapacity => 'group',
+            self::UnreadableRow, self::UnclearDate, self::RepeatedDetailsDiffer => null,
+        };
+    }
+
     public function whoSettles(): string
     {
         return match ($this) {
