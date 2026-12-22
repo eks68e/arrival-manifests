@@ -2,24 +2,35 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Group;
+use App\Models\Office;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
+    /** Load offices and groups from the operations team's trusted file. */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $file = fopen(base_path('data/groups.csv'), 'r');
+        $header = fgetcsv($file, escape: '');
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        while (($line = fgetcsv($file, escape: '')) !== false) {
+            if ($line === [null]) {
+                continue;
+            }
+
+            $row = array_combine($header, $line);
+            $office = Office::updateOrCreate(['code' => $row['office_code']], ['name' => $row['office_name']]);
+
+            Group::updateOrCreate(['code' => $row['group_code']], [
+                'office_id' => $office->id,
+                'capacity' => (int) $row['capacity'],
+                'flight_no' => $row['flight_no'],
+                'arrives_at_makkah' => $row['arrival_makkah_time'].':00',
+                'airport' => $row['airport'],
+            ]);
+        }
+
+        fclose($file);
     }
 }

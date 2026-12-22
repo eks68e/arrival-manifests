@@ -1,0 +1,13 @@
+group_code,office_code,office_name,capacity,flight_no,arrival_makkah_time,airport
+NHO-G1,NHO,Nusantara Hajj Office,48,GA980,2027-04-24 14:20,JED
+NHO-G2,NHO,Nusantara Hajj Office,45,GA982,2027-04-27 09:05,MED
+NHO-G3,NHO,Nusantara Hajj Office,50,GA984,2027-05-01 22:45,JED
+NHO-G4,NHO,Nusantara Hajj Office,46,GA986,2027-05-04 06:30,JED
+IHS-G1,IHS,Indus Hajj Services,47,PK741,2027-04-26 02:30,JED
+IHS-G2,IHS,Indus Hajj Services,44,PK743,2027-04-29 14:30,MED
+IHS-G3,IHS,Indus Hajj Services,49,PK745,2027-05-02 19:10,JED
+IHS-G4,IHS,Indus Hajj Services,46,PK747,2027-05-06 11:55,JED
+APO-G1,APO,Anatolia Pilgrims Office,45,TK5102,2027-04-28 00:40,JED
+APO-G2,APO,Anatolia Pilgrims Office,48,TK5104,2027-05-03 01:15,MED
+APO-G3,APO,Anatolia Pilgrims Office,50,TK5106,2027-05-05 16:20,JED
+APO-G4,APO,Anatolia Pilgrims Office,46,TK5108,2027-05-08 08:00,JED
