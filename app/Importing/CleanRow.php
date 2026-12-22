@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Importing;
+
+use App\Enums\IssueCode;
+use App\Models\RecordChange;
+
+/** The result of cleaning one row: the values, what was changed and what is wrong. */
+class CleanRow
+{
+    /** @var array<string, mixed> */
+    public array $values = [];
+
+    /** @var list<array{field: string, old_value: ?string, new_value: ?string, kind: string, reason: string}> */
+    public array $changes = [];
+
+    /** @var list<array{code: IssueCode, detail: string}> */
+    public array $issues = [];
+
+    public function __construct(public readonly ParsedRow $source) {}
+
+    public function format(string $field, mixed $old, ?string $new, string $reason): void
+    {
+        $this->change($field, $old, $new, RecordChange::FORMAT, $reason);
+    }
+
+    public function correct(string $field, mixed $old, ?string $new, string $reason): void
+    {
+        $this->change($field, $old, $new, RecordChange::CORRECTION, $reason);
+    }
+
+    public function issue(IssueCode $code, string $detail): void
+    {
+        $this->issues[] = ['code' => $code, 'detail' => $detail];
+    }
+
+    private function change(string $field, mixed $old, ?string $new, string $kind, string $reason): void
+    {
+        $old = $old === null ? null : (string) $old;
+
+        if ($old !== $new) {
+            $this->changes[] = ['field' => $field, 'old_value' => $old, 'new_value' => $new, 'kind' => $kind, 'reason' => $reason];
+        }
+    }
+}
