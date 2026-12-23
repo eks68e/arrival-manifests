@@ -23,17 +23,17 @@
 @elseif ($list->is_current && $list->stage === ListStage::Approved && $counted && auth()->user()->can('requestChange', $record))
     <section>
         <h2>{{ __('Ask for a change') }}</h2>
-        <p class="muted">{{ __('This list is approved and locked. Nothing changes until operations agrees.') }}</p>
+        <p class="muted">{{ __('This list is approved and locked. Your supervisor passes the request to operations, and nothing changes until operations agrees.') }}</p>
         <details><summary>{{ __('Correct this record') }}</summary>
             <form class="stack" method="post" action="{{ route('records.request-correction', $record) }}">
                 @csrf
                 @include('parts.record-fields')
                 <div><label for="request-reason">{{ __('Reason') }}</label><textarea id="request-reason" name="reason" rows="2" maxlength="500" required>{{ old('reason') }}</textarea></div>
-                <button>{{ __('Ask operations') }}</button>
+                <button>{{ __('Ask the supervisor') }}</button>
             </form></details>
         @if ($record->status->isConfirmed())
             <details><summary>{{ __('Take this person off the list') }}</summary>
-                @include('parts.action', ['action' => route('records.request-removal', $record), 'button' => __('Ask operations'), 'second' => true])</details>
+                @include('parts.action', ['action' => route('records.request-removal', $record), 'button' => __('Ask the supervisor'), 'second' => true])</details>
         @endif
     </section>
 @endif

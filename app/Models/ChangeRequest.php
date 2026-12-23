@@ -10,11 +10,16 @@ class ChangeRequest extends Model
 {
     use BelongsToOffice;
 
+    public const WITH_SUPERVISOR = 'with_supervisor';
+
+    /** The supervisor passed it on, and operations has to answer. */
     public const OPEN = 'open';
 
     public const AGREED = 'agreed';
 
     public const DECLINED = 'declined';
+
+    public const UNANSWERED = [self::WITH_SUPERVISOR, self::OPEN];
 
     protected $guarded = [];
 
@@ -35,6 +40,11 @@ class ChangeRequest extends Model
         return $this->belongsTo(User::class, 'requested_by');
     }
 
+    public function forwarder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'forwarded_by');
+    }
+
     public function answerer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'answered_by');
@@ -43,6 +53,7 @@ class ChangeRequest extends Model
     public function statusLabel(): string
     {
         return match ($this->status) {
+            self::WITH_SUPERVISOR => __('Waiting for the supervisor'),
             self::AGREED => __('Agreed'),
             self::DECLINED => __('Declined'),
             default => __('Waiting for operations'),

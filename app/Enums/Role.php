@@ -19,6 +19,17 @@ enum Role: string
         };
     }
 
+    /** The first part of a username. */
+    public function prefix(): string
+    {
+        return match ($this) {
+            self::DataEntry => 'de',
+            self::Supervisor => 'sp',
+            self::Reviewer => 'op',
+            self::Administrator => 'ad',
+        };
+    }
+
     public function belongsToOffice(): bool
     {
         return $this === self::DataEntry || $this === self::Supervisor;

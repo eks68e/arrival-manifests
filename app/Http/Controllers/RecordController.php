@@ -54,7 +54,7 @@ class RecordController extends Controller
         Gate::authorize('requestChange', $record);
         $requests->askToCorrect($record, $this->values($request, $record), $request->user(), $this->reason($request));
 
-        return back()->with('message', __('Your request was sent to operations.'));
+        return back()->with('message', __('Your request was sent to your supervisor.'));
     }
 
     public function requestRemoval(Request $request, ImportRecord $record, ChangeRequests $requests): RedirectResponse
@@ -62,7 +62,7 @@ class RecordController extends Controller
         Gate::authorize('requestChange', $record);
         $requests->askToRemove($record, $request->user(), $this->reason($request));
 
-        return back()->with('message', __('Your request was sent to operations.'));
+        return back()->with('message', __('Your request was sent to your supervisor.'));
     }
 
     /** The form of each value is checked here. The rules of the data itself are checked by RecordCorrector. */

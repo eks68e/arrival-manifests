@@ -14,13 +14,15 @@ enum DecisionAction: string
     case ListReturnedByOperations = 'list_returned_by_operations';
     case ListApproved = 'list_approved';
     case ChangeRequested = 'change_requested';
+    case ChangeForwarded = 'change_forwarded';
     case ChangeAgreed = 'change_agreed';
     case ChangeDeclined = 'change_declined';
     case DisputeSettled = 'dispute_settled';
     case UserCreated = 'user_created';
     case UserChanged = 'user_changed';
+    case PasswordChanged = 'password_changed';
 
-    public const ABOUT_USERS = [self::UserCreated, self::UserChanged];
+    public const ABOUT_USERS = [self::UserCreated, self::UserChanged, self::PasswordChanged];
 
     public function label(): string
     {
@@ -35,11 +37,13 @@ enum DecisionAction: string
             self::ListReturnedByOperations => __('Operations returned the list'),
             self::ListApproved => __('Approved the list'),
             self::ChangeRequested => __('Asked for a change after approval'),
+            self::ChangeForwarded => __('Passed a change request to operations'),
             self::ChangeAgreed => __('Agreed to a change after approval'),
             self::ChangeDeclined => __('Declined a change after approval'),
             self::DisputeSettled => __('Settled a passport listed by two offices'),
             self::UserCreated => __('Created a user'),
             self::UserChanged => __('Changed a user'),
+            self::PasswordChanged => __('Changed their own password'),
         };
     }
 }

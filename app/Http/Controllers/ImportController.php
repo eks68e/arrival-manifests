@@ -3,18 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Approval\ListWorkflow;
+use App\Enums\DecisionAction;
 use App\Enums\IssueCode;
+use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
 use App\Importing\ImportFailed;
 use App\Importing\ManifestImporter;
 use App\Models\Decision;
-use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Office;
-use App\Models\Pilgrim;
 use App\Models\RecordChange;
-use App\Models\RecordIssue;
+use App\Models\User;
+use App\Reports\OfficeSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,13 +24,9 @@ use Illuminate\View\View;
 
 class ImportController extends Controller
 {
-    public function index(Request $request, ManifestImporter $importer): View|RedirectResponse
+    public function index(Request $request, ManifestImporter $importer): View
     {
         $user = $request->user();
-
-        if ($user->hasRole(Role::Administrator)) {
-            return redirect()->route('users.index');
-        }
 
         Gate::authorize('viewAny', ManifestImport::class);
         $offices = Office::with(['currentImport' => fn ($query) => $query->withCount($this->statusCounts())])
@@ -88,17 +85,33 @@ class ImportController extends Controller
             ->withQueryString();
 
         return view('imports.show', [
-            'import' => $import->load('office')->loadCount(['records', ...$this->statusCounts()]),
+            'import' => $import->load(['office', 'assignee'])->loadCount(['records', ...$this->statusCounts()]),
             'records' => $records,
             'filters' => $filters,
             'statuses' => RecordStatus::cases(),
-            'issues' => $this->issueCounts($import),
+            'issues' => OfficeSummary::problemsOf($import),
             'fixes' => $this->fixCounts($import),
+            'returns' => $this->returns($import),
+            'dataEntry' => User::where('office_id', $import->office_id)->where('role', Role::DataEntry)->where('is_active', true)->get(),
             'openProblems' => $import->openProblems()->count(),
             'officeProblems' => $workflow->officeProblems($import),
             'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('manifest_import_id', $import->id)->latest('id')->limit(15)->get(),
-            'groups' => $import->is_current ? $this->groupCounts($import->office) : null,
+            'groups' => $import->is_current ? (new OfficeSummary($import->office))->groups : null,
         ]);
+    }
+
+    /** Why the list came back, since data entry last handed it over: first operations (also by agreeing to reopen it), then the supervisor. */
+    private function returns(ManifestImport $import)
+    {
+        if (! in_array($import->stage, [ListStage::Returned, ListStage::ReturnedToSupervisor], true)) {
+            return collect();
+        }
+        $handedOver = Decision::where('manifest_import_id', $import->id)->where('action', DecisionAction::ListSubmitted)->max('id') ?? 0;
+
+        return Decision::where('manifest_import_id', $import->id)->where('id', '>', $handedOver)
+            ->whereIn('action', [DecisionAction::ListReturnedByOperations, DecisionAction::ListReturnedBySupervisor, DecisionAction::ChangeAgreed])
+            ->whereNull('import_record_id') // an agreed change to one person did not return the list
+            ->orderBy('id')->get();
     }
 
     private function statusCounts(): array
@@ -111,32 +124,11 @@ class ImportController extends Controller
         return $counts;
     }
 
-    /** Repeated and removed rows are left out: they need nothing more. */
-    private function issueCounts(ManifestImport $import)
-    {
-        return RecordIssue::query()
-            ->whereIn('import_record_id', $import->records()->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused])->select('id'))
-            ->selectRaw('code, count(*) as total')->groupBy('code')->orderByDesc('total')->get();
-    }
-
     private function fixCounts(ManifestImport $import)
     {
         return RecordChange::query()
             ->whereIn('import_record_id', $import->records()->select('id'))
             ->where('kind', RecordChange::CORRECTION)
             ->selectRaw('reason, count(*) as total')->groupBy('reason')->orderByDesc('total')->get();
-    }
-
-    private function groupCounts(Office $office)
-    {
-        $confirmed = Pilgrim::where('is_active', true)->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
-        $waiting = ImportRecord::where('status', RecordStatus::Waiting)
-            ->whereHas('import', fn ($query) => $query->where('is_current', true))
-            ->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
-
-        return $office->groups()->orderBy('code')->get()->each(function ($group) use ($confirmed, $waiting) {
-            $group->confirmed = $confirmed[$group->id] ?? 0;
-            $group->waiting = $waiting[$group->id] ?? 0;
-        });
     }
 }

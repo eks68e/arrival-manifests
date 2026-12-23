@@ -1,12 +1,16 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ChangeRequestController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecisionController;
 use App\Http\Controllers\DisputeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\ListStageController;
 use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\RecordController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -29,7 +33,22 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-    Route::get('/', [ImportController::class, 'index'])->name('imports.index');
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/centers/{office}', [DashboardController::class, 'center'])->name('centers.show');
+
+    Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
+    Route::put('/account', [AccountController::class, 'update'])->middleware('throttle:10,1')->name('account.update');
+
+    Route::get('/notices', [NoticeController::class, 'index'])->name('notices.index');
+    Route::get('/notices/unread', [NoticeController::class, 'unread'])->name('notices.unread');
+    Route::post('/notices/read', [NoticeController::class, 'readAll'])->name('notices.read');
+    Route::get('/notices/{notice}', [NoticeController::class, 'open'])->name('notices.open');
+
+    Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
+    Route::get('/messages/{user}', [MessageController::class, 'show'])->name('messages.show');
+    Route::post('/messages/{user}', [MessageController::class, 'store'])->middleware('throttle:30,1')->name('messages.store');
+
+    Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
     Route::post('/imports', [ImportController::class, 'store'])->name('imports.store');
     Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
 
@@ -55,6 +74,8 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::post('/disputes', [DisputeController::class, 'settle'])->name('disputes.settle');
 
     Route::get('/change-requests', [ChangeRequestController::class, 'index'])->name('change-requests.index');
+    Route::post('/change-requests/{changeRequest}/forward', [ChangeRequestController::class, 'forward'])->name('change-requests.forward');
+    Route::post('/change-requests/{changeRequest}/supervisor-decline', [ChangeRequestController::class, 'declineAsSupervisor'])->name('change-requests.supervisor-decline');
     Route::post('/change-requests/{changeRequest}/agree', [ChangeRequestController::class, 'agree'])->name('change-requests.agree');
     Route::post('/change-requests/{changeRequest}/decline', [ChangeRequestController::class, 'decline'])->name('change-requests.decline');
 

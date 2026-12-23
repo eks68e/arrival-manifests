@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /** Passports that more than one office lists. Only operations sees both sides and decides. */
 class DisputeDesk
 {
-    public function __construct(private readonly ListReconciler $reconciler, private readonly DecisionLog $log) {}
+    public function __construct(private readonly ListReconciler $reconciler, private readonly DecisionLog $log, private readonly Notifier $notify) {}
 
     /** @return Collection<string, Collection<int, ImportRecord>> the rows of all sides, by passport */
     public function open(): Collection
@@ -53,9 +53,11 @@ class DisputeDesk
             // Operations' reason may name both offices, so it is kept in a decision no office can see.
             $this->log->record(DecisionAction::DisputeSettled, $by, $reason, details: [['field' => 'passport_no', 'old' => $passport, 'new' => $chosen->office->code]]);
             foreach ($rows as $row) {
-                $this->log->record(DecisionAction::DisputeSettled, $by, $row->office_id === $officeId
+                $result = $row->office_id === $officeId
                     ? 'Operations decided that the pilgrim travels with this office.'
-                    : 'Operations decided that the pilgrim travels with another office.', $row->import, $row);
+                    : 'Operations decided that the pilgrim travels with another office.';
+                $this->log->record(DecisionAction::DisputeSettled, $by, $result, $row->import, $row);
+                $this->notify->tell($this->notify->office($row->office_id), ':by settled a passport that another office also listed.', ['by' => $by->username], route('records.show', $row, absolute: false), $result);
             }
         });
     }

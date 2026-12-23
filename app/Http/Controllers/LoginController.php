@@ -20,20 +20,24 @@ class LoginController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'string', 'email'], 'password' => ['required', 'string']]);
-        $key = 'login:'.mb_strtolower($data['email']).'|'.$request->ip();
+        $data = $request->validate(['username' => ['required', 'string', 'max:200'], 'password' => ['required', 'string']]);
+        $key = 'login:'.mb_strtolower($data['username']).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
-            throw ValidationException::withMessages(['email' => __('Too many attempts. Try again in :seconds seconds.', ['seconds' => RateLimiter::availableIn($key)])]);
+            throw ValidationException::withMessages(['username' => __('Too many attempts. Try again in :seconds seconds.', ['seconds' => RateLimiter::availableIn($key)])]);
         }
 
-        if (! Auth::attempt($data + ['is_active' => true])) {
+        // Older accounts can still use their email.
+        $field = str_contains($data['username'], '@') ? 'email' : 'username';
+
+        if (! Auth::attempt([$field => mb_strtolower(trim($data['username'])), 'password' => $data['password'], 'is_active' => true])) {
             RateLimiter::hit($key);
-            throw ValidationException::withMessages(['email' => __('The email or password is not right.')]);
+            throw ValidationException::withMessages(['username' => __('The username or password is not right.')]);
         }
 
         RateLimiter::clear($key);
         $request->session()->regenerate();
+        $request->session()->flash('just_logged_in', true); // shows what is new, once
 
         return redirect()->intended('/');
     }

@@ -1,16 +1,11 @@
 @php
     use App\Enums\ListStage;
     $stage = $import->stage;
-    $steps = [ListStage::WithOffice, ListStage::SupervisorReview, ListStage::OperationsReview, ListStage::Approved];
-    $at = $stage === ListStage::Returned ? 0 : array_search($stage, $steps, true);
-    $return = $stage === ListStage::Returned ? $decisions->first(fn ($d) => in_array($d->action, [\App\Enums\DecisionAction::ListReturnedBySupervisor, \App\Enums\DecisionAction::ListReturnedByOperations])) : null;
 @endphp
 <section>
-    <h2>{{ __('Approval') }}: {{ $stage->label() }}</h2>
-    <ol class="steps">
-        @foreach ($steps as $index => $step)<li @class(['done' => $index < $at || $stage === ListStage::Approved, 'now' => $index === $at]) @if ($index === $at) aria-current="step" @endif>{{ $step->label() }}</li>@endforeach
-    </ol>
-    @if ($return)<div class="notice bad">{{ __('Returned by :name', ['name' => $return->user_name]) }}: <bdi>{{ $return->reason }}</bdi></div>@endif
+    <h2>{{ __('Approval') }}: {{ $stage->label() }}@if ($import->assignee && $stage === ListStage::Returned) - <bdi>{{ $import->assignee->username }}</bdi>@endif</h2>
+    @include('parts.steps')
+    @foreach ($returns as $return)<div class="notice bad"><strong>{{ __('Returned by :name', ['name' => $return->user_name]) }}:</strong> <bdi>{{ $return->reason }}</bdi></div>@endforeach
 
     @if ($openProblems)
         <p>{{ __('People with an open problem: :count. The list cannot be approved until they are settled.', ['count' => $openProblems]) }}
@@ -27,19 +22,27 @@
             @endif
         @endcan
         @can('send', $import)
-            @if ($stage === ListStage::SupervisorReview)
-                @include('parts.action', ['action' => route('lists.send', $import), 'button' => __('Send to operations'), 'optional' => true])
-                @include('parts.action', ['action' => route('lists.return-to-data-entry', $import), 'button' => __('Return to data entry'), 'second' => true])
-            @elseif ($stage === ListStage::Approved)
+            @if ($stage === ListStage::SupervisorReview)@include('parts.action', ['action' => route('lists.send', $import), 'button' => __('Send to operations'), 'optional' => true])@endif
+            @if (in_array($stage, [ListStage::SupervisorReview, ListStage::ReturnedToSupervisor], true))
+                <form class="stack action" method="post" action="{{ route('lists.return-to-data-entry', $import) }}">
+                    @csrf
+                    <div><label for="assigned_to">{{ __('Give it to') }}</label><select id="assigned_to" name="assigned_to"><option value="">{{ __('All data entry staff') }}</option>@foreach ($dataEntry as $person)<option value="{{ $person->id }}" @selected($dataEntry->count() === 1)>{{ $person->username }}</option>@endforeach</select></div>
+                    <div><label for="return-reason">{{ __('What has to be corrected') }}</label><textarea id="return-reason" name="reason" rows="3" maxlength="500" required>{{ $stage === ListStage::ReturnedToSupervisor ? $returns->last()?->reason : '' }}</textarea></div>
+                    <button class="second">{{ __('Return to data entry') }}</button>
+                </form>
+            @endif
+        @endcan
+        @can('requestChange', $import)
+            @if ($stage === ListStage::Approved)
                 <details><summary>{{ __('Ask to reopen the whole list') }}</summary>
                     <p class="muted">{{ __('For large changes, such as a new file. The list then needs the whole approval again. To change one person, open the record of that person.') }}</p>
-                    @include('parts.action', ['action' => route('lists.request-reopen', $import), 'button' => __('Ask operations'), 'second' => true])</details>
+                    @include('parts.action', ['action' => route('lists.request-reopen', $import), 'button' => __('Ask the supervisor'), 'second' => true])</details>
             @endif
         @endcan
         @can('approve', $import)
             @if ($stage === ListStage::OperationsReview)
                 @unless ($openProblems) @include('parts.action', ['action' => route('lists.approve', $import), 'button' => __('Approve and lock')]) @endunless
-                @include('parts.action', ['action' => route('lists.return-to-office', $import), 'button' => __('Return to the office'), 'second' => true])
+                @include('parts.action', ['action' => route('lists.return-to-office', $import), 'button' => __('Return to the supervisor'), 'second' => true])
             @endif
         @endcan
     </div>

@@ -4,8 +4,10 @@ namespace App\Importing;
 
 use App\Approval\DecisionLog;
 use App\Approval\ListWorkflow;
+use App\Approval\Notifier;
 use App\Enums\DecisionAction;
 use App\Enums\ListStage;
+use App\Enums\Role;
 use App\Importing\Parsers\AnatoliaParser;
 use App\Importing\Parsers\IndusParser;
 use App\Importing\Parsers\ManifestParser;
@@ -36,6 +38,7 @@ class ManifestImporter
         private readonly ListReconciler $reconciler,
         private readonly ListWorkflow $workflow,
         private readonly DecisionLog $log,
+        private readonly Notifier $notify,
     ) {}
 
     /**
@@ -92,6 +95,7 @@ class ManifestImporter
             $this->save($import, $rows);
             $import->update(['people_summary' => $this->reconciler->run($import)]);
             $this->log->record(DecisionAction::FileUploaded, $by, null, $import, details: [['field' => 'file', 'old' => null, 'new' => $filename]]);
+            $this->notify->tell($this->notify->office($office->id, Role::Supervisor), ':by uploaded a new file.', ['by' => $by->username ?? 'Command line'], route('imports.show', $import, absolute: false), $filename);
 
             return $import;
         });

@@ -16,7 +16,7 @@ class DecisionLog
     {
         return Decision::create([
             'user_id' => $by?->id,
-            'user_name' => $by->name ?? 'Command line',
+            'user_name' => $by->username ?? 'Command line',
             'user_role' => $by?->role,
             'action' => $action,
             'office_id' => $officeId ?? $list?->office_id,

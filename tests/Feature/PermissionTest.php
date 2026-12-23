@@ -12,6 +12,7 @@ use App\Models\ManifestImport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -62,6 +63,12 @@ class PermissionTest extends TestCase
             route('audit.export') => [200, 200, 200, 200, 200, 403],
             route('change-requests.index') => [200, 200, 200, 200, 200, 403],
             route('disputes.index') => [403, 403, 403, 403, 200, 403],
+            route('imports.index') => [200, 200, 200, 200, 200, 403],
+            route('dashboard') => [200, 200, 200, 200, 200, 200],
+            route('centers.show', $this->list->office_id) => [403, 403, 403, 403, 200, 403],
+            route('messages.index') => [200, 200, 200, 200, 200, 200],
+            route('notices.index') => [200, 200, 200, 200, 200, 200],
+            route('account.edit') => [200, 200, 200, 200, 200, 200],
             route('users.index') => [403, 403, 403, 403, 403, 200],
             route('users.create') => [403, 403, 403, 403, 403, 200],
             route('decisions.index') => [200, 200, 200, 200, 200, 200],
@@ -83,14 +90,16 @@ class PermissionTest extends TestCase
             [route('lists.submit', $this->list), [], ['ihs-entry']],
             [route('lists.send', $this->list), [], ['ihs-supervisor']],
             [route('lists.return-to-data-entry', $this->list), [], ['ihs-supervisor']],
-            [route('lists.request-reopen', $this->list), [], ['ihs-supervisor']],
+            [route('lists.request-reopen', $this->list), [], ['ihs-entry']],
             [route('lists.return-to-office', $this->list), [], ['operations']],
             [route('lists.approve', $this->list), [], ['operations']],
             [route('records.correct', $this->person), ['name' => 'Changed Name'], ['ihs-entry']],
             [route('records.remove', $this->person), [], ['ihs-entry']],
             [route('records.restore', $this->person), [], ['ihs-entry']],
-            [route('records.request-correction', $this->person), ['name' => 'Changed Name'], ['ihs-supervisor']],
-            [route('records.request-removal', $this->person), [], ['ihs-supervisor']],
+            [route('records.request-correction', $this->person), ['name' => 'Changed Name'], ['ihs-entry']],
+            [route('records.request-removal', $this->person), [], ['ihs-entry']],
+            [route('change-requests.forward', $change), [], ['ihs-supervisor']],
+            [route('change-requests.supervisor-decline', $change), [], ['ihs-supervisor']],
             [route('change-requests.agree', $change), [], ['operations']],
             [route('change-requests.decline', $change), [], ['operations']],
             [route('disputes.settle'), ['passport_no' => 'X', 'office_id' => 1], ['operations']],
@@ -122,7 +131,8 @@ class PermissionTest extends TestCase
 
         foreach (['ihs-entry', 'ihs-supervisor'] as $name) {
             $this->actingAs($this->user($name));
-            $this->get('/')->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara')->assertDontSee('office-a-manifest.csv');
+            $this->get('/')->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara');
+            $this->get(route('imports.index'))->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara')->assertDontSee('office-a-manifest.csv');
             $this->get(route('audit.index'))->assertSee('Found: 181')->assertDontSee('Nusantara');
             $this->get(route('audit.index', ['office' => 'NHO']))->assertSee('Found: 0');
             $this->get(route('audit.index', ['q' => $stranger->passport_no]))->assertSee('Found: 0');
@@ -146,22 +156,26 @@ class PermissionTest extends TestCase
     public function test_an_administrator_manages_users_and_each_change_is_recorded(): void
     {
         $this->actingAs($this->user('admin'));
-        $new = ['name' => 'New Person', 'email' => 'new@example.test', 'password' => 'a-long-password', 'role' => 'supervisor', 'reason' => 'New supervisor'];
+        $new = ['name' => 'New Person', 'handle' => 'sami', 'password' => 'a-long-password-1', 'role' => 'supervisor', 'reason' => 'New supervisor'];
 
         $this->post(route('users.store'), $new)->assertSessionHasErrors('office_id');
         $this->post(route('users.store'), $new + ['office_id' => $this->list->office_id])->assertSessionHasNoErrors();
-        $user = User::firstWhere('email', 'new@example.test');
+        $user = User::firstWhere('username', 'sp-sami-2');
         $this->assertTrue($user->worksFor($this->list->office_id));
 
         // Moving to operations removes the office, even when the form still sends it.
         $this->put(route('users.update', $user), ['role' => 'reviewer', 'office_id' => $this->list->office_id, 'is_active' => '1', 'password' => null, 'reason' => 'Moved to JedX'] + $new)->assertSessionHasNoErrors();
-        $this->assertNull($user->fresh()->office_id);
+        $this->assertSame([null, 'op-sami'], [$user->fresh()->office_id, $user->fresh()->username]);
+        $this->post(route('users.store'), ['role' => 'reviewer'] + $new)->assertSessionHasErrors('handle'); // op-sami is taken
+        $this->post(route('users.store'), ['handle' => 'sami-9'] + $new)->assertSessionHasErrors('handle');
+        $this->post(route('users.store'), ['password' => 'only-letters'] + $new)->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check('a-long-password-1', $user->fresh()->password));
         $decision = Decision::latest('id')->first();
-        $this->assertSame([DecisionAction::UserChanged, 'Moved to JedX', 'Demo Administrator'], [$decision->action, $decision->reason, $decision->user_name]);
-        $this->assertStringNotContainsString('a-long-password', json_encode(Decision::all()));
+        $this->assertSame([DecisionAction::UserChanged, 'Moved to JedX', 'ad-demo'], [$decision->action, $decision->reason, $decision->user_name]);
+        $this->assertStringNotContainsString('a-long-password-1', json_encode(Decision::all()));
 
         $admin = $this->user('admin');
-        $this->put(route('users.update', $admin), ['name' => 'X', 'email' => $admin->email, 'role' => 'reviewer', 'reason' => 'Promote me'])->assertSessionHasErrors('action');
+        $this->put(route('users.update', $admin), ['name' => 'X', 'handle' => 'demo', 'role' => 'reviewer', 'reason' => 'Promote me'])->assertSessionHasErrors('action');
         $this->actingAs($this->user('operations'))->get(route('decisions.index'))->assertDontSee('Moved to JedX');
     }
 
@@ -170,25 +184,28 @@ class PermissionTest extends TestCase
         $user = $this->user('ihs-entry');
         $user->update(['password' => 'correct-password']);
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'wrong'])->assertSessionHasErrors('email');
-        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])->assertRedirect('/');
+        $this->post('/login', ['username' => $user->username, 'password' => 'wrong'])->assertSessionHasErrors('username');
+        $this->post('/login', ['username' => $user->username, 'password' => 'correct-password'])->assertRedirect('/');
         $this->assertAuthenticatedAs($user);
+
+        $this->post('/logout');
+        $this->post('/login', ['username' => $user->email, 'password' => 'correct-password'])->assertRedirect('/'); // older accounts
 
         $user->update(['is_active' => false]);
         $this->actingAs($user)->get('/')->assertRedirect('/login');
         $this->assertGuest();
-        $this->post('/login', ['email' => $user->email, 'password' => 'correct-password'])->assertSessionHasErrors('email');
+        $this->post('/login', ['username' => $user->username, 'password' => 'correct-password'])->assertSessionHasErrors('username');
 
         foreach (range(1, 5) as $try) {
-            $this->post('/login', ['email' => 'guess@example.test', 'password' => 'wrong']);
+            $this->post('/login', ['username' => 'op-guess', 'password' => 'wrong']);
         }
-        $this->post('/login', ['email' => 'guess@example.test', 'password' => 'wrong'])->assertInvalid(['email' => 'Too many attempts']);
+        $this->post('/login', ['username' => 'op-guess', 'password' => 'wrong'])->assertInvalid(['username' => 'Too many attempts']);
     }
 
     private function approvedRequest()
     {
         $this->list->update(['stage' => ListStage::Approved]);
-        $change = app(ChangeRequests::class)->askToRemove($this->person, $this->user('ihs-supervisor'), 'Cannot travel');
+        $change = app(ChangeRequests::class)->askToRemove($this->person, $this->user('ihs-entry'), 'Cannot travel');
         $this->list->update(['stage' => ListStage::WithOffice]);
 
         return $change;

@@ -20,10 +20,10 @@ class ImportRecordPolicy
         return $this->own($user, $record, Role::DataEntry);
     }
 
-    /** After approval: the supervisor asks and operations answers. */
+    /** After approval: data entry asks. See ChangeRequestPolicy for who answers. */
     public function requestChange(User $user, ImportRecord $record): Response
     {
-        return $this->own($user, $record, Role::Supervisor);
+        return $this->own($user, $record, Role::DataEntry);
     }
 
     private function own(User $user, ImportRecord $record, Role $role): Response

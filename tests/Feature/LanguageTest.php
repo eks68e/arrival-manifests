@@ -22,13 +22,13 @@ class LanguageTest extends TestCase
     public function test_a_person_can_switch_language_and_it_is_remembered(): void
     {
         $this->actingAs($this->user('operations'));
-        $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Office lists');
+        $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Dashboard');
 
         $this->from('/')->post(route('language', 'ar'))->assertRedirect('/');
-        $this->get('/')->assertSee('dir="rtl"', false)->assertSee('كشوف المكاتب')->assertDontSee('Office lists');
+        $this->get('/')->assertSee('dir="rtl"', false)->assertSee('لوحة المعلومات')->assertDontSee('Dashboard');
 
         $this->from('/')->post(route('language', 'en'));
-        $this->get('/')->assertSee('Office lists');
+        $this->get('/')->assertSee('Dashboard');
         $this->post('/language/fr')->assertNotFound();
     }
 
@@ -46,7 +46,7 @@ class LanguageTest extends TestCase
     public function test_every_text_in_the_code_has_an_arabic_translation(): void
     {
         foreach ([...File::allFiles(app_path()), ...File::allFiles(resource_path('views'))] as $file) {
-            preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)+)'/", $file->getContents(), $found);
+            preg_match_all("/(?:__\\(|(?='\:by ))'((?:[^'\\\\]|\\\\.)+)'/", $file->getContents(), $found);
 
             foreach ($found[1] as $text) {
                 $this->assertTrue(Lang::hasForLocale($text, 'ar'), "No Arabic for \"{$text}\" in {$file->getFilename()}");

@@ -38,8 +38,15 @@ class ApprovalTest extends TestCase
         $this->step('ihs-supervisor', 'send', $list, null)->assertSessionHasNoErrors();
         $this->step('operations', 'return-to-office', $list, null)->assertSessionHasErrors('reason');
         $this->step('operations', 'return-to-office', $list, 'Check group 4')->assertSessionHasNoErrors();
-        $this->assertSame(ListStage::Returned, $list->fresh()->stage);
-        $this->actingAs($this->user('ihs-entry'))->get(route('imports.show', $list))->assertSee('Check group 4');
+        $this->assertSame(ListStage::ReturnedToSupervisor, $list->fresh()->stage);
+
+        // Operations never hands a list straight to data entry: the supervisor passes it on.
+        $this->step('ihs-entry', 'submit', $list, null)->assertSessionHasErrors('action');
+        $this->step('ihs-supervisor', 'send', $list, null)->assertSessionHasErrors('action');
+        $this->step('ihs-supervisor', 'return-to-data-entry', $list, 'Please check group 4 again', ['assigned_to' => $this->user('nho-entry')->id])->assertSessionHasErrors('assigned_to');
+        $this->step('ihs-supervisor', 'return-to-data-entry', $list, 'Please check group 4 again', ['assigned_to' => $this->user('ihs-entry')->id])->assertSessionHasNoErrors();
+        $this->assertSame([ListStage::Returned, $this->user('ihs-entry')->id], [$list->fresh()->stage, $list->fresh()->assigned_to]);
+        $this->actingAs($this->user('ihs-entry'))->get(route('imports.show', $list))->assertSee('Check group 4')->assertSee('Please check group 4 again');
 
         $this->step('ihs-entry', 'submit', $list, 'Checked');
         $this->step('ihs-supervisor', 'send', $list, null);
@@ -47,11 +54,11 @@ class ApprovalTest extends TestCase
         $this->assertSame(ListStage::Approved, $list->fresh()->stage);
 
         $this->assertSame(
-            ['file_uploaded', 'list_submitted', 'list_sent', 'list_returned_by_operations', 'list_submitted', 'list_sent', 'list_approved'],
+            ['file_uploaded', 'list_submitted', 'list_sent', 'list_returned_by_operations', 'list_returned_by_supervisor', 'list_submitted', 'list_sent', 'list_approved'],
             Decision::where('manifest_import_id', $list->id)->orderBy('id')->get()->map(fn ($d) => $d->action->value)->all(),
         );
         $last = Decision::latest('id')->first();
-        $this->assertSame(['Demo Operations', 'Complete', DecisionAction::ListApproved], [$last->user_name, $last->reason, $last->action]);
+        $this->assertSame(['op-demo', 'Complete', DecisionAction::ListApproved], [$last->user_name, $last->reason, $last->action]);
         $this->assertNotNull($last->created_at);
     }
 
@@ -112,7 +119,7 @@ class ApprovalTest extends TestCase
         $change = $noPassport->changes()->where('kind', 'manual')->where('field', 'passport_no')->sole();
         $decision = Decision::find($change->decision_id);
         $this->assertSame([null, 'C1234567', 'Checked the passport copy'], [$change->old_value, $change->new_value, $change->reason]);
-        $this->assertSame(['NHO Data Entry', DecisionAction::RecordCorrected], [$decision->user_name, $decision->action]);
+        $this->assertSame(['de-eyad-1', DecisionAction::RecordCorrected], [$decision->user_name, $decision->action]);
         $this->get(route('records.show', $noPassport))->assertOk()->assertSee('Checked the passport copy');
         $this->get(route('audit.index', ['kind' => 'manual']))->assertOk()->assertSee('Found: 1');
     }
@@ -166,23 +173,29 @@ class ApprovalTest extends TestCase
     {
         $list = $this->approved('IHS');
         $person = $list->records()->firstWhere('status', RecordStatus::Accepted);
-        $this->actingAs($this->user('ihs-supervisor'));
+        $this->actingAs($this->user('ihs-entry'));
         $request = fn () => $this->post(route('records.request-correction', $person), ['name' => 'Corrected Name', 'reason' => 'Passport copy']);
 
         $request()->assertSessionHasNoErrors();
         $request()->assertSessionHasErrors('action'); // already waiting
         $this->assertSame($person->name, $person->fresh()->name);
 
+        // Operations does not see or answer it before the supervisor passes it on.
+        $change = ChangeRequest::sole();
+        $this->actingAs($this->user('operations'))->get(route('change-requests.index'))->assertOk()->assertDontSee('Passport copy');
+        $this->post(route('change-requests.agree', $change), ['reason' => 'Too early'])->assertSessionHasErrors('action');
+        $this->assertSame($person->name, $person->fresh()->name);
+
         $this->answer('decline', 'Send the copy')->assertSessionHasNoErrors();
         $this->assertSame($person->name, $person->fresh()->name);
 
-        $this->actingAs($this->user('ihs-supervisor'));
+        $this->actingAs($this->user('ihs-entry'));
         $request();
         $this->answer('agree', 'Copy checked')->assertSessionHasNoErrors();
         $this->assertSame('Corrected Name', $person->fresh()->name);
         $this->assertSame('Corrected Name', Pilgrim::firstWhere('passport_no', $person->passport_no)->name);
         $this->assertSame(ListStage::Approved, $list->fresh()->stage);
-        $this->assertSame(['change_requested', 'change_declined', 'change_requested', 'change_agreed'], Decision::latest('id')->limit(4)->get()->reverse()->map(fn ($d) => $d->action->value)->values()->all());
+        $this->assertSame(['change_requested', 'change_forwarded', 'change_declined', 'change_requested', 'change_forwarded', 'change_agreed'], Decision::latest('id')->limit(6)->get()->reverse()->map(fn ($d) => $d->action->value)->values()->all());
 
         $answered = ChangeRequest::latest('id')->first();
         $this->actingAs($this->user('operations'))->post(route('change-requests.decline', $answered), ['reason' => 'Changed my mind'])->assertSessionHasErrors('action');
@@ -192,7 +205,7 @@ class ApprovalTest extends TestCase
     {
         $list = $this->approved('IHS');
         [$one, $other] = $list->records()->where('status', RecordStatus::Accepted)->limit(2)->get()->all();
-        $this->actingAs($this->user('ihs-supervisor'))->post(route('records.request-correction', $one), ['passport_no' => $other->passport_no, 'reason' => 'Wrong number']);
+        $this->actingAs($this->user('ihs-entry'))->post(route('records.request-correction', $one), ['passport_no' => $other->passport_no, 'reason' => 'Wrong number']);
 
         $this->answer('agree', 'Fine')->assertSessionHasErrors('action');
         $this->assertSame($one->passport_no, $one->fresh()->passport_no);
@@ -203,13 +216,14 @@ class ApprovalTest extends TestCase
     {
         $list = $this->approved('IHS');
         $person = $list->records()->firstWhere('status', RecordStatus::Accepted);
-        $this->actingAs($this->user('ihs-supervisor'));
+        $this->actingAs($this->user('ihs-entry'));
         $this->post(route('records.request-removal', $person), ['reason' => 'Ill']);
         $this->post(route('lists.request-reopen', $list), ['reason' => 'New file is coming']);
         $this->answer('agree', 'Agreed by phone')->assertSessionHasNoErrors();
+        $this->actingAs($this->user('ihs-entry'))->get(route('imports.show', $list))->assertSee('Returned by op-demo')->assertSee('Agreed by phone');
 
         $this->assertSame(ListStage::Returned, $list->fresh()->stage);
-        $this->assertSame(0, ChangeRequest::where('status', ChangeRequest::OPEN)->count());
+        $this->assertSame(0, ChangeRequest::whereIn('status', ChangeRequest::UNANSWERED)->count());
         $this->assertTrue($person->fresh()->status->isConfirmed());
     }
 
@@ -292,9 +306,9 @@ class ApprovalTest extends TestCase
         return $list->refresh();
     }
 
-    private function step(string $user, string $step, ManifestImport $list, ?string $reason)
+    private function step(string $user, string $step, ManifestImport $list, ?string $reason, array $more = [])
     {
-        return $this->actingAs($this->user($user))->post(route("lists.{$step}", $list), ['reason' => $reason]);
+        return $this->actingAs($this->user($user))->post(route("lists.{$step}", $list), $more + ['reason' => $reason]);
     }
 
     private function correct(ImportRecord $record, array $values)
@@ -304,7 +318,8 @@ class ApprovalTest extends TestCase
 
     private function answer(string $answer, string $reason)
     {
-        $request = ChangeRequest::where('status', ChangeRequest::OPEN)->latest('id')->first();
+        $request = ChangeRequest::where('status', ChangeRequest::WITH_SUPERVISOR)->latest('id')->first();
+        $this->actingAs($this->user('ihs-supervisor'))->post(route('change-requests.forward', $request), ['reason' => 'I support this'])->assertSessionHasNoErrors();
 
         return $this->actingAs($this->user('operations'))->post(route("change-requests.{$answer}", $request), ['reason' => $reason]);
     }

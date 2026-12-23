@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ManifestImport extends Model
@@ -23,6 +24,11 @@ class ManifestImport extends Model
     public function records(): HasMany
     {
         return $this->hasMany(ImportRecord::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function changeRequests(): HasMany

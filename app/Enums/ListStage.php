@@ -7,6 +7,7 @@ enum ListStage: string
 {
     case WithOffice = 'with_office';
     case Returned = 'returned';
+    case ReturnedToSupervisor = 'returned_to_supervisor';
     case SupervisorReview = 'supervisor_review';
     case OperationsReview = 'operations_review';
     case Approved = 'approved';
@@ -16,6 +17,7 @@ enum ListStage: string
         return match ($this) {
             self::WithOffice => __('Being prepared by the office'),
             self::Returned => __('Returned for correction'),
+            self::ReturnedToSupervisor => __('Returned to the supervisor'),
             self::SupervisorReview => __('With the office supervisor'),
             self::OperationsReview => __('With operations'),
             self::Approved => __('Approved and locked'),

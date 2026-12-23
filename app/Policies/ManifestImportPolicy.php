@@ -44,9 +44,10 @@ class ManifestImportPolicy
         return $this->own($user, $list, Role::Supervisor);
     }
 
+    /** After approval: data entry asks, the supervisor passes it on, operations answers. */
     public function requestChange(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::Supervisor);
+        return $this->own($user, $list, Role::DataEntry);
     }
 
     public function approve(User $user): bool

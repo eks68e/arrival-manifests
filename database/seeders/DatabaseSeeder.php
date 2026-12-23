@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
 
             $row = array_combine($header, $line);
             $office = Office::updateOrCreate(['code' => $row['office_code']], ['name' => $row['office_name']]);
+            $office->number ??= Office::max('number') + 1;
+            $office->save();
 
             Group::updateOrCreate(['code' => $row['group_code']], [
                 'office_id' => $office->id,

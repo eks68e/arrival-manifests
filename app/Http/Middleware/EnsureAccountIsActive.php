@@ -17,7 +17,7 @@ class EnsureAccountIsActive
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->withErrors(['email' => __('This account is stopped. Ask an administrator.')]);
+            return redirect()->route('login')->withErrors(['username' => __('This account is stopped. Ask an administrator.')]);
         }
 
         return $next($request);

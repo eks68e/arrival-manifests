@@ -10,16 +10,25 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class UserController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         Gate::authorize('manage-users');
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'role' => ['nullable', Rule::enum(Role::class)], 'office' => ['nullable', 'exists:offices,id']]);
 
-        return view('users.index', ['users' => User::with('office')->orderBy('id')->get()]);
+        return view('users.index', [
+            'users' => User::with('office')
+                ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($w) => $w->whereLike('username', "%{$q}%")->orWhereLike('name', "%{$q}%")))
+                ->when($filters['role'] ?? null, fn ($query, $role) => $query->where('role', $role))
+                ->when($filters['office'] ?? null, fn ($query, $office) => $query->where('office_id', $office))
+                ->orderBy('office_id')->orderBy('role')->paginate(30)->withQueryString(),
+            'filters' => $filters,
+            'roles' => Role::cases(),
+            'offices' => Office::orderBy('number')->get(),
+        ]);
     }
 
     public function create(): View
@@ -61,8 +70,8 @@ class UserController extends Controller
     {
         $values = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:200', Rule::unique('users')->ignore($user)],
-            'password' => [$user ? 'nullable' : 'required', 'string', Password::min(10)],
+            'handle' => ['required', 'string', 'regex:/^[a-z]{2,20}$/'],
+            'password' => [$user ? 'nullable' : 'required', 'string', UserAccounts::passwordRule()],
             'role' => ['required', Rule::enum(Role::class)],
             'office_id' => ['nullable', 'exists:offices,id'],
         ]);
@@ -73,6 +82,6 @@ class UserController extends Controller
         }
 
         // Operations and administrators never belong to an office, whatever the form says.
-        return ['office_id' => $needsOffice ? $values['office_id'] : null, 'is_active' => $user ? $request->boolean('is_active') : true] + $values;
+        return ['role' => Role::from($values['role']), 'password' => $values['password'] ?? null, 'office_id' => $needsOffice ? (int) $values['office_id'] : null, 'is_active' => $user ? $request->boolean('is_active') : true] + $values;
     }
 }

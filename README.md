@@ -22,38 +22,35 @@ Open the address it prints and log in. Upload the files from `data/` as the data
 
 `php artisan migrate --seed` creates these demo accounts. They all use the password `manifest-demo-2027`. They are never created when `APP_ENV=production`.
 
-| Role | Email |
+| Role | Username |
 |---|---|
-| Office data entry | `nho-entry@example.test`, `ihs-entry@example.test`, `apo-entry@example.test` |
-| Office supervisor | `nho-supervisor@example.test`, `ihs-supervisor@example.test`, `apo-supervisor@example.test` |
-| Operations reviewer | `operations@example.test` |
-| Administrator | `admin@example.test` |
+| Office data entry | `de-eyad-1`, `de-elyas-2`, `de-omar-3` |
+| Office supervisor | `sp-eyad-1`, `sp-elyas-2`, `sp-omar-3` |
+| Operations reviewer | `op-demo` |
+| Administrator | `ad-demo` |
 
-Run the tests with `php artisan test`.
-
-## Where the rules are
-
-| File | What it does |
-|---|---|
-| `app/Importing/Parsers` | Reads each office's file layout without judging it |
-| `app/Importing/RowCleaner.php` | Cleans and checks one row on its own |
-| `app/Importing/PassportRepair.php` | Letter O typed for zero, and passport patterns |
-| `app/Importing/ListReconciler.php` | Repeated people, two groups, two offices, capacity, final state |
-| `app/Importing/ManifestImporter.php` | Runs the steps in one transaction |
+A username is the role, the name and the number of the center: 1 Nusantara, 2 Indus, 3 Anatolia. The administrator types the name and the site builds the username. People can change only their own password (at least 10 characters, with letters and numbers).
 
 ## Permissions and approval
 
-A list moves: with the office -> office supervisor -> operations -> approved and locked. Either reviewer can return it to the office with a reason.
+Forward: data entry -> office supervisor -> operations -> approved and locked.
+Back: operations -> office supervisor -> data entry. The supervisor chooses who gets the list, and both see the reason.
 
 - **Who** may do something is in `app/Policies`. **When** it is possible is in `app/Approval/ListWorkflow.php`.
 - An office that asks for another office's list or record gets "not found", so it does not learn that it exists. Administrators manage accounts and do not see pilgrims.
 - A list with open problems cannot move on. The office corrects each person or takes them off with a reason. A passport listed by two offices does not stop the office from sending its list, but it stops approval.
-- Records can be edited only while the list is with the office. After approval the supervisor asks for a change and operations agrees or declines. One record can be changed, or the whole list reopened, which then needs the full approval again.
+- Records can be edited only while the list is with the office. After approval data entry asks, the supervisor passes the request on or declines it, and operations agrees or declines. One record can be changed, or the whole list reopened, which then needs the full approval again.
 - A passport listed by two offices is settled by operations, the only role that sees both sides. Each office sees its own record and that "another office" listed the passport, without its name or data.
 - Another office's new file can never change an approved list. The newcomer waits.
 - Every decision is in the `decisions` table: who, their role, when, what and why. The application refuses to change or delete one.
 
-`tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes.
+## Notices, messages and dashboards
+
+- Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
+- Everyone can write to everyone, except across two offices, because offices must not learn about each other.
+- Each role has its own dashboard. The numbers come from `app/Reports/OfficeSummary.php`.
+
+`tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards.
 
 ## Languages
 

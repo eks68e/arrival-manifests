@@ -43,7 +43,7 @@ class Decision extends Model
     public function explained(): array
     {
         $labels = RecordAudit::fields() + [
-            'file' => __('File'), 'user' => __('User'), 'user_name' => __('Name'), 'role' => __('Role'),
+            'file' => __('File'), 'user' => __('User'), 'user_name' => __('Name'), 'username' => __('Username'), 'assigned_to' => __('Given to'), 'role' => __('Role'),
             'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
         ];
         $value = fn (string $field, ?string $value) => match ($field) {

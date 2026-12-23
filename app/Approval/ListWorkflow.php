@@ -5,48 +5,79 @@ namespace App\Approval;
 use App\Enums\DecisionAction;
 use App\Enums\IssueCode;
 use App\Enums\ListStage;
+use App\Enums\Role;
 use App\Models\ManifestImport;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Moves a list from upload to approval:
+ * Moves a list one step at a time:
  *
- * with office -> supervisor -> operations -> approved, and back to the office from either review.
+ * forward: data entry -> supervisor -> operations -> approved and locked
+ * back:    operations -> supervisor -> data entry
  *
  * It checks when a step is possible. Who may take it is checked by ManifestImportPolicy.
  */
 class ListWorkflow
 {
-    public function __construct(private readonly DecisionLog $log) {}
+    public function __construct(private readonly DecisionLog $log, private readonly Notifier $notify) {}
 
     /** Data entry gives the list to the supervisor. */
     public function submit(ManifestImport $list, User $by, ?string $reason = null): void
     {
-        $this->move($list, [ListStage::WithOffice, ListStage::Returned], ListStage::SupervisorReview, DecisionAction::ListSubmitted, $by, $reason, $this->officeProblemsAreSettled(...));
+        DB::transaction(function () use ($list, $by, $reason) {
+            $this->move($list, [ListStage::WithOffice, ListStage::Returned], ListStage::SupervisorReview);
+            $this->officeProblemsAreSettled($list);
+            $list->update(['assigned_to' => null]);
+            $this->log->record(DecisionAction::ListSubmitted, $by, $reason, $list);
+            $this->tell($list, [Role::Supervisor], ':by gave you the list for review.', $by, $reason);
+        });
     }
 
     public function send(ManifestImport $list, User $by, ?string $reason = null): void
     {
-        $this->move($list, [ListStage::SupervisorReview], ListStage::OperationsReview, DecisionAction::ListSent, $by, $reason, $this->officeProblemsAreSettled(...));
+        DB::transaction(function () use ($list, $by, $reason) {
+            $this->move($list, [ListStage::SupervisorReview], ListStage::OperationsReview);
+            $this->officeProblemsAreSettled($list);
+            $this->log->record(DecisionAction::ListSent, $by, $reason, $list);
+            $this->notify->tell($this->notify->everyone(Role::Reviewer), ':by sent the list of :office for approval.', ['by' => $by->username, 'office' => $list->office->name], $this->url($list), $reason);
+            $this->tell($list, [Role::DataEntry], ':by sent your list to operations.', $by);
+        });
     }
 
-    public function returnToDataEntry(ManifestImport $list, User $by, string $reason): void
+    /** The supervisor gives the list to one data entry person, also after operations returned it. */
+    public function returnToDataEntry(ManifestImport $list, User $by, string $reason, ?User $assignee = null): void
     {
-        $this->move($list, [ListStage::SupervisorReview], ListStage::Returned, DecisionAction::ListReturnedBySupervisor, $by, $reason);
+        DB::transaction(function () use ($list, $by, $reason, $assignee) {
+            $this->move($list, [ListStage::SupervisorReview, ListStage::ReturnedToSupervisor], ListStage::Returned);
+            $list->update(['assigned_to' => $assignee?->id]);
+            $this->log->record(DecisionAction::ListReturnedBySupervisor, $by, $reason, $list, details: $assignee ? [['field' => 'assigned_to', 'old' => null, 'new' => $assignee->username]] : []);
+            $this->notify->tell($assignee ? collect([$assignee]) : $this->notify->office($list->office_id, Role::DataEntry), ':by returned the list to you for correction.', ['by' => $by->username], $this->url($list), $reason);
+        });
     }
 
+    /** Operations never skips the supervisor, but both people learn the reason at once. */
     public function returnToOffice(ManifestImport $list, User $by, string $reason): void
     {
-        $this->move($list, [ListStage::OperationsReview], ListStage::Returned, DecisionAction::ListReturnedByOperations, $by, $reason);
+        DB::transaction(function () use ($list, $by, $reason) {
+            $this->move($list, [ListStage::OperationsReview], ListStage::ReturnedToSupervisor);
+            $this->log->record(DecisionAction::ListReturnedByOperations, $by, $reason, $list);
+            $this->tell($list, [Role::Supervisor], ':by returned the list. Pass it to data entry for correction.', $by, $reason);
+            $this->tell($list, [Role::DataEntry], ':by returned the list to your supervisor.', $by, $reason);
+        });
     }
 
     public function approve(ManifestImport $list, User $by, string $reason): void
     {
-        $this->move($list, [ListStage::OperationsReview], ListStage::Approved, DecisionAction::ListApproved, $by, $reason, function (ManifestImport $list) {
+        DB::transaction(function () use ($list, $by, $reason) {
+            $this->move($list, [ListStage::OperationsReview], ListStage::Approved);
+
             if ($open = $list->openProblems()->count()) {
                 throw new NotAllowedNow(__('This list still has open problems: :count. It cannot be approved until they are settled.', ['count' => $open]));
             }
+
+            $this->log->record(DecisionAction::ListApproved, $by, $reason, $list);
+            $this->tell($list, [Role::Supervisor, Role::DataEntry], ':by approved the list. It is now locked.', $by, $reason);
         });
     }
 
@@ -71,19 +102,26 @@ class ListWorkflow
     }
 
     /** @param list<ListStage> $from */
-    private function move(ManifestImport $list, array $from, ListStage $to, DecisionAction $action, User $by, ?string $reason, ?callable $check = null): void
+    private function move(ManifestImport $list, array $from, ListStage $to): void
     {
-        DB::transaction(function () use ($list, $from, $to, $action, $by, $reason, $check) {
-            // Changing the stage only if it is still the expected one stops two people deciding at the same moment.
-            $moved = ManifestImport::whereKey($list->id)->where('is_current', true)->whereIn('stage', $from)->update(['stage' => $to]);
+        // Changing the stage only if it is still the expected one stops two people deciding at the same moment.
+        $moved = ManifestImport::whereKey($list->id)->where('is_current', true)->whereIn('stage', $from)->update(['stage' => $to]);
 
-            if ($moved !== 1) {
-                throw new NotAllowedNow(__('This step is not possible now. The stage of the list is: :stage.', ['stage' => $list->refresh()->stage->label()]));
-            }
+        if ($moved !== 1) {
+            throw new NotAllowedNow(__('This step is not possible now. The stage of the list is: :stage.', ['stage' => $list->refresh()->stage->label()]));
+        }
 
-            $list->refresh();
-            $check && $check($list);
-            $this->log->record($action, $by, $reason, $list);
-        });
+        $list->refresh();
+    }
+
+    /** @param list<Role> $roles */
+    private function tell(ManifestImport $list, array $roles, string $title, User $by, ?string $reason = null): void
+    {
+        $this->notify->tell($this->notify->office($list->office_id, ...$roles), $title, ['by' => $by->username], $this->url($list), $reason);
+    }
+
+    private function url(ManifestImport $list): string
+    {
+        return route('imports.show', $list, absolute: false);
     }
 }

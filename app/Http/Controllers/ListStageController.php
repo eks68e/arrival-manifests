@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Approval\ChangeRequests;
 use App\Approval\ListWorkflow;
+use App\Enums\Role;
 use App\Models\ManifestImport;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /** One action for each step of a list. The policy says who, the workflow says when. */
 class ListStageController extends Controller
@@ -33,7 +36,8 @@ class ListStageController extends Controller
     public function returnToDataEntry(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('returnToDataEntry', $import);
-        $this->workflow->returnToDataEntry($import, $request->user(), $this->reason($request));
+        $data = $request->validate(['assigned_to' => ['nullable', Rule::exists('users', 'id')->where('office_id', $import->office_id)->where('role', Role::DataEntry->value)->where('is_active', true)]]);
+        $this->workflow->returnToDataEntry($import, $request->user(), $this->reason($request), User::find($data['assigned_to'] ?? null));
 
         return back()->with('message', __('The list was returned.'));
     }
@@ -59,6 +63,6 @@ class ListStageController extends Controller
         Gate::authorize('requestChange', $import);
         $requests->askToReopen($import, $request->user(), $this->reason($request));
 
-        return back()->with('message', __('Your request was sent to operations.'));
+        return back()->with('message', __('Your request was sent to your supervisor.'));
     }
 }
