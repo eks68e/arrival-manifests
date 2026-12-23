@@ -48,6 +48,7 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
 - Everyone can write to everyone, except across two offices, because offices must not learn about each other.
+- Flights: each center sees its own flights and the people on them. Operations sees every center, one after the other. Administrators see none.
 - Each role has its own dashboard. The numbers come from `app/Reports/OfficeSummary.php`.
 
 `tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards.

@@ -6,6 +6,7 @@ use App\Http\Controllers\ChangeRequestController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecisionController;
 use App\Http\Controllers\DisputeController;
+use App\Http\Controllers\FlightController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\ListStageController;
 use App\Http\Controllers\LoginController;
@@ -35,6 +36,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
 
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/centers/{office}', [DashboardController::class, 'center'])->name('centers.show');
+
+    Route::get('/flights', [FlightController::class, 'index'])->name('flights.index');
+    Route::get('/flights/{group}', [FlightController::class, 'show'])->name('flights.show');
 
     Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
     Route::put('/account', [AccountController::class, 'update'])->middleware('throttle:10,1')->name('account.update');

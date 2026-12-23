@@ -467,5 +467,22 @@
     "Your password was changed. Other devices were logged out.": "تغيرت كلمة مرورك، وسُجل خروجك من الأجهزة الأخرى.",
     "Your request was sent to your supervisor.": "أُرسل طلبك إلى مشرفك.",
     "of :count centers": "من :count مراكز",
-    "of :count places": "من :count مقعد"
+    "of :count places": "من :count مقعد",
+    "Jeddah (JED)": "جدة (JED)",
+    "Madinah (MED)": "المدينة المنورة (MED)",
+    "Airport": "المطار",
+    "Mobile": "الجوال",
+    "Travellers": "المسافرون",
+    "Flight details": "تفاصيل الرحلة",
+    "Free places": "المقاعد الفارغة",
+    "Travellers on this flight": "المسافرون على هذه الرحلة",
+    "Nobody on this flight matches.": "لا يوجد مسافر مطابق على هذه الرحلة.",
+    "Confirmed travellers": "المسافرون المؤكدون",
+    "Travellers waiting for review": "مسافرون بانتظار المراجعة",
+    "Open a flight to see who travels on it.": "افتح أي رحلة لتشاهد المسافرين عليها.",
+    ":confirmed confirmed of :places places": ":confirmed مؤكد من :places مقعد",
+    "Not enough places for everyone waiting": "المقاعد لا تكفي جميع المنتظرين",
+    "Confirmed and waiting people together. A person with a missing value is not counted in that line.": "يشمل المؤكدين والمنتظرين معًا. من تنقصه المعلومة لا يُحسب في سطرها.",
+    "People without a flight, because their group is not known: :count.": "أشخاص بلا رحلة لأن مجموعتهم غير معروفة: :count.",
+    "Show them": "عرضهم"
 }

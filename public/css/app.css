@@ -75,6 +75,7 @@ details { margin-top: 14px; } summary { cursor: pointer; font-weight: 600; color
 .steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 12px 0 14px; } .steps li { flex: 1 1 150px; padding: 9px 13px; border-radius: 8px; background: #eef1f2; color: #46535a; } .steps .done { background: #dcf1e4; color: #14532d; } .steps .now { background: var(--brand); color: #fff; font-weight: 600; } .steps .back { background: #fbdcdc; color: #7c1d1d; font-weight: 600; }
 .pagination { display: flex; gap: 14px; padding: 14px 0 0; }
 
+@media (max-width: 1300px) { .wide-left { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1000px) {
     .shell { display: block; } .side { position: static; height: auto; padding: 14px; gap: 12px; } .side nav, .me { display: none; } .side.open nav { display: grid; } .side.open .me { display: block; }
     .side-top { display: flex; justify-content: space-between; align-items: center; } .menu { display: block; background: transparent; border: 1px solid #5f8a80; }

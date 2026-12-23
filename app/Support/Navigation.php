@@ -23,11 +23,13 @@ class Navigation
         $work = match ($user->role) {
             Role::DataEntry, Role::Supervisor => [
                 $item($user->hasRole(Role::DataEntry) ? __('Lists and upload') : __('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
+                $item(__('Flights'), 'flights.index', 'plane'),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
                 $item(__('Audit log'), 'audit.index', 'search'),
             ],
             Role::Reviewer => [
                 $item(__('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
+                $item(__('Flights'), 'flights.index', 'plane'),
                 $item(__('Between offices'), 'disputes.index', 'split', app(DisputeDesk::class)->open()->count()),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
                 $item(__('Audit log'), 'audit.index', 'search'),

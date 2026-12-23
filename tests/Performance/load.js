@@ -7,8 +7,8 @@ const base = __ENV.BASE_URL || 'http://localhost:8060';
 const manifest = open('../../data/office-a-manifest.csv', 'b');
 
 const pages = {
-    entry: ['/', '/imports', 'LIST', 'RECORD', '/audit', '/decisions', '/notices', '/messages', '/change-requests'],
-    operations: ['/', '/imports', 'LIST', 'RECORD', '/centers/1', '/centers/2', '/disputes', '/audit', '/decisions', '/messages'],
+    entry: ['/', '/imports', '/flights', 'LIST', 'RECORD', '/audit', '/decisions', '/notices', '/messages', '/change-requests'],
+    operations: ['/', '/imports', 'LIST', 'RECORD', '/centers/1', '/centers/2', '/flights', '/flights/NHO-G1', '/disputes', '/audit', '/decisions', '/messages'],
     admin: ['/', '/users', '/decisions', '/messages'],
 };
 const people = [
@@ -16,7 +16,7 @@ const people = [
     ['de-omar-3', 'entry'], ['sp-omar-3', 'entry'], ['op-demo', 'operations'], ['ad-demo', 'admin'],
 ];
 
-const names = ['dashboard', 'imports', 'list', 'record', 'audit', 'decisions', 'notices', 'messages', 'change-requests', 'center', 'disputes', 'users', 'unread', 'login', 'upload'];
+const names = ['dashboard', 'imports', 'list', 'record', 'audit', 'decisions', 'notices', 'messages', 'change-requests', 'center', 'disputes', 'users', 'flights', 'unread', 'login', 'upload'];
 export const options = {
     noCookiesReset: true, // each virtual user stays logged in
     scenarios: {
@@ -34,7 +34,7 @@ export const options = {
 };
 
 const token = (page) => page.html().find('input[name=_token]').first().attr('value');
-const nameOf = (path) => path === '/' ? 'dashboard' : path.startsWith('/centers') ? 'center' : path.startsWith('/imports/') ? 'list' : path.startsWith('/records') ? 'record' : path.slice(1);
+const nameOf = (path) => path === '/' ? 'dashboard' : path.startsWith('/centers') ? 'center' : path.startsWith('/imports/') ? 'list' : path.startsWith('/records') ? 'record' : path.startsWith('/flights') ? 'flights' : path.slice(1);
 
 function login(username) {
     const form = http.get(`${base}/login`, { tags: { page: 'login-form' } });

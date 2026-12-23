@@ -66,6 +66,8 @@ class PermissionTest extends TestCase
             route('imports.index') => [200, 200, 200, 200, 200, 403],
             route('dashboard') => [200, 200, 200, 200, 200, 200],
             route('centers.show', $this->list->office_id) => [403, 403, 403, 403, 200, 403],
+            route('flights.index') => [200, 200, 200, 200, 200, 403],
+            route('flights.show', 'IHS-G1') => [200, 200, 404, 404, 200, 404],
             route('messages.index') => [200, 200, 200, 200, 200, 200],
             route('notices.index') => [200, 200, 200, 200, 200, 200],
             route('account.edit') => [200, 200, 200, 200, 200, 200],

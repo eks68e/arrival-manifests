@@ -44,6 +44,12 @@ class OfficeSummary
         return $this->counts['waiting'];
     }
 
+    /** People waiting because their group is not known. They are on no flight yet. */
+    public function withoutFlight(): int
+    {
+        return $this->waiting() - $this->groups->sum('waiting');
+    }
+
     public function places(): int
     {
         return $this->groups->sum('capacity');
