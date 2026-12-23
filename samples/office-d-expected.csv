@@ -1,0 +1,201 @@
+﻿line,expected_state,expected_problem,what_was_planted
+4,waiting,unclear_date,Birth date cannot be read
+5,waiting,impossible_birth_date,Older than 110
+6,fixed,,"Mobile cannot be read, and it is optional"
+7,accepted,,"Clean, only written differently"
+8,fixed,,"Letter O for zero, and the right number is in another row"
+9,accepted,,"Clean, only written differently"
+10,accepted,,"Clean, only written differently"
+11,accepted,,"Clean, only written differently"
+12,fixed,,Wrong flight number
+13,fixed,,Wrong arrival time
+14,accepted,,"Clean, only written differently"
+15,accepted,,"Clean, only written differently"
+16,accepted,,"Clean, only written differently"
+17,accepted,,"Clean, only written differently"
+18,accepted,,"Clean, only written differently"
+19,accepted,,"Clean, only written differently"
+20,waiting,group_over_capacity,23 people in a group with 20 places
+21,waiting,group_over_capacity,23 people in a group with 20 places
+22,accepted,,"Clean, only written differently"
+23,waiting,group_over_capacity,23 people in a group with 20 places
+24,accepted,,"Clean, only written differently"
+25,accepted,,"Clean, only written differently"
+26,fixed,,Wrong flight number
+27,waiting,group_over_capacity,23 people in a group with 20 places
+28,accepted,,"Clean, only written differently"
+29,waiting,unknown_nationality,Nationality is not known
+30,fixed,,Wrong arrival time
+31,accepted,,"Clean, only written differently"
+32,accepted,,"Clean, only written differently"
+33,accepted,,"Clean, only written differently"
+34,fixed,,Wrong flight number
+35,accepted,,"Clean, only written differently"
+36,waiting,unknown_group,Group is not in the operations list
+37,accepted,,"Clean, only written differently"
+38,accepted,,"Clean, only written differently"
+39,fixed,,"Letter O for zero, and the right number is in another row"
+40,accepted,,"Clean, only written differently"
+41,accepted,,"Clean, only written differently"
+42,accepted,,"Clean, only written differently"
+43,accepted,,"Clean, only written differently"
+44,accepted,,"Clean, only written differently"
+45,waiting,missing_passport,No passport number
+46,accepted,,"Clean, only written differently"
+47,accepted,,"Clean, only written differently"
+48,accepted,,"Clean, only written differently"
+49,waiting,group_over_capacity,23 people in a group with 20 places
+50,waiting,group_over_capacity,23 people in a group with 20 places
+51,accepted,,"Clean, only written differently"
+52,waiting,impossible_birth_date,Born after arrival
+53,waiting,group_over_capacity,23 people in a group with 20 places
+54,accepted,,"Clean, only written differently"
+55,accepted,,"Clean, only written differently"
+56,waiting,missing_birth_date,No birth date
+57,accepted,,"Clean, only written differently"
+58,accepted,,"Clean, only written differently"
+59,accepted,,"Clean, only written differently"
+60,accepted,,"Clean, only written differently"
+61,waiting,repeated_details_differ,Same person twice with another mobile
+62,accepted,,"Clean, only written differently"
+63,waiting,missing_sex,Sex missing or unknown
+64,accepted,,"Clean, only written differently"
+65,accepted,,"Clean, only written differently"
+66,accepted,,"Clean, only written differently"
+67,accepted,,"Clean, only written differently"
+68,accepted,,"Clean, only written differently"
+69,accepted,,"Clean, only written differently"
+70,fixed,,Wrong arrival time
+71,accepted,,"Clean, only written differently"
+72,accepted,,"Clean, only written differently"
+73,waiting,group_over_capacity,23 people in a group with 20 places
+74,fixed,,Wrong arrival time
+75,waiting,passport_shared,One passport for two people
+76,accepted,,"Clean, only written differently"
+77,waiting,group_over_capacity,23 people in a group with 20 places
+78,waiting,passport_shared,One passport for two people
+79,waiting,group_over_capacity,23 people in a group with 20 places
+80,waiting,passport_format,Letter O for zero without proof
+81,accepted,,"Clean, only written differently"
+82,refused,passport_expired,Passport ends before arrival
+83,accepted,,"Clean, only written differently"
+85,fixed,,Wrong flight number
+86,accepted,,"Clean, only written differently"
+87,accepted,,"Clean, only written differently"
+88,accepted,,"Clean, only written differently"
+89,accepted,,"Clean, only written differently"
+90,fixed,,Wrong flight number
+91,waiting,group_over_capacity,23 people in a group with 20 places
+92,accepted,,"Clean, only written differently"
+93,accepted,,"Clean, only written differently"
+94,waiting,missing_birth_date,No birth date
+95,accepted,,"Clean, only written differently"
+96,waiting,missing_sex,Sex missing or unknown
+97,accepted,,"Clean, only written differently"
+98,waiting,group_over_capacity,23 people in a group with 20 places
+99,accepted,,"Clean, only written differently"
+100,waiting,passport_format,Letter O for zero without proof
+101,fixed,,Wrong arrival time
+102,accepted,,"Clean, only written differently"
+103,accepted,,"Clean, only written differently"
+104,accepted,,"Clean, only written differently"
+105,refused,passport_expired,Passport ends before arrival
+106,accepted,,"Clean, only written differently"
+107,waiting,missing_name,No name
+108,waiting,unknown_group,Group is not in the operations list
+109,accepted,,"Clean, only written differently"
+110,accepted,,"Clean, only written differently"
+111,accepted,,"Clean, only written differently"
+112,accepted,,"Clean, only written differently"
+113,waiting,unknown_nationality,Nationality is not known
+114,waiting,missing_passport,No passport number
+115,waiting,two_groups,Same person in two groups
+116,waiting,group_over_capacity,23 people in a group with 20 places
+117,accepted,,"Clean, only written differently"
+118,accepted,,"Clean, only written differently"
+119,waiting,group_over_capacity,23 people in a group with 20 places
+120,accepted,,"Clean, only written differently"
+121,accepted,,"Clean, only written differently"
+122,accepted,,"Clean, only written differently"
+123,accepted,,"Clean, only written differently"
+124,accepted,,"Clean, only written differently"
+126,accepted,,"Clean, only written differently"
+127,accepted,,"Clean, only written differently"
+128,waiting,group_over_capacity,23 people in a group with 20 places
+129,waiting,group_over_capacity,23 people in a group with 20 places
+130,waiting,group_over_capacity,23 people in a group with 20 places
+131,accepted,,"Clean, only written differently"
+132,accepted,,"Clean, only written differently"
+133,accepted,,"Clean, only written differently"
+134,fixed,,Wrong arrival day
+135,waiting,missing_sex,Sex missing or unknown
+136,accepted,,"Clean, only written differently"
+137,fixed,,"Mobile cannot be read, and it is optional"
+138,refused,passport_expired,Passport ends before arrival
+139,waiting,passport_format,One digit missing in the passport
+140,waiting,group_over_capacity,23 people in a group with 20 places
+141,accepted,,"Clean, only written differently"
+142,accepted,,"Clean, only written differently"
+143,accepted,,"Clean, only written differently"
+144,accepted,,"Clean, only written differently"
+145,accepted,,"Clean, only written differently"
+146,accepted,,"Clean, only written differently"
+147,accepted,,"Clean, only written differently"
+148,accepted,,"Clean, only written differently"
+149,waiting,group_over_capacity,23 people in a group with 20 places
+150,waiting,missing_expiry,No passport expiry
+151,accepted,,"Clean, only written differently"
+152,accepted,,"Clean, only written differently"
+153,waiting,missing_birth_date,No birth date
+154,accepted,,"Clean, only written differently"
+155,accepted,,"Clean, only written differently"
+156,accepted,,"Clean, only written differently"
+157,accepted,,"Clean, only written differently"
+158,accepted,,"Clean, only written differently"
+159,accepted,,"Clean, only written differently"
+160,fixed,,Wrong arrival day
+161,accepted,,"Clean, only written differently"
+162,accepted,,"Clean, only written differently"
+163,accepted,,"Clean, only written differently"
+164,refused,passport_expired,Passport ends before arrival
+165,accepted,,"Clean, only written differently"
+166,accepted,,"Clean, only written differently"
+167,accepted,,"Clean, only written differently"
+168,accepted,,"Clean, only written differently"
+169,waiting,unknown_group,Group is not in the operations list
+170,waiting,group_over_capacity,23 people in a group with 20 places
+171,fixed,,"Mobile cannot be read, and it is optional"
+172,accepted,,"Clean, only written differently"
+173,waiting,group_over_capacity,23 people in a group with 20 places
+174,fixed,,Wrong arrival day
+175,accepted,,"Clean, only written differently"
+176,waiting,unclear_date,Birth date cannot be read
+177,accepted,,"Clean, only written differently"
+178,waiting,two_groups,Same person in two groups
+179,accepted,,"Clean, only written differently"
+180,fixed,,"Letter O for zero, and the right number is in another row"
+181,accepted,,"Clean, only written differently"
+182,accepted,,"Clean, only written differently"
+183,accepted,,"Clean, only written differently"
+184,waiting,unclear_date,Birth date cannot be read
+185,fixed,,"Mobile cannot be read, and it is optional"
+186,waiting,group_over_capacity,23 people in a group with 20 places
+187,waiting,group_over_capacity,23 people in a group with 20 places
+188,accepted,,"Clean, only written differently"
+189,accepted,,"Clean, only written differently"
+190,waiting,unreadable_row,A separator too many in the line
+191,accepted,,"Clean, only written differently"
+192,waiting,repeated_details_differ,Same person twice with another mobile
+193,accepted,,"Clean, only written differently"
+194,accepted,,"Clean, only written differently"
+195,accepted,,"Clean, only written differently"
+196,accepted,,"Clean, only written differently"
+197,fixed,,Wrong flight number
+198,duplicate,,Second row of the person with the letter O
+199,duplicate,,Second row of the person with the letter O
+200,duplicate,,Second row of the person with the letter O
+201,duplicate,,Same person twice
+202,duplicate,,Same person twice
+203,duplicate,,Same person twice
+204,duplicate,,Same person twice
+205,duplicate,,Same person twice

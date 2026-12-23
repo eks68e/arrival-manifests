@@ -30,6 +30,7 @@ enum Role: string
         };
     }
 
+    /** Operations and administrators work for JedX, so they have no office. */
     public function belongsToOffice(): bool
     {
         return $this === self::DataEntry || $this === self::Supervisor;

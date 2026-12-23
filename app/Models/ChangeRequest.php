@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Enums\ChangeKind;
+use App\Enums\ListStage;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[Fillable(['office_id', 'import_record_id', 'kind', 'changes', 'reason', 'status', 'requested_by'])]
 class ChangeRequest extends Model
 {
     use BelongsToOffice;
@@ -21,35 +24,65 @@ class ChangeRequest extends Model
 
     public const UNANSWERED = [self::WITH_SUPERVISOR, self::OPEN];
 
-    protected $guarded = [];
-
     protected $casts = ['kind' => ChangeKind::class, 'changes' => 'array', 'answered_at' => 'datetime'];
 
+    /**
+     * The list the request is about.
+     *
+     * @return BelongsTo<ManifestImport, $this>
+     */
     public function import(): BelongsTo
     {
         return $this->belongsTo(ManifestImport::class, 'manifest_import_id');
     }
 
+    /**
+     * The person it is about. Empty when it is about the whole list.
+     *
+     * @return BelongsTo<ImportRecord, $this>
+     */
     public function record(): BelongsTo
     {
         return $this->belongsTo(ImportRecord::class, 'import_record_id');
     }
 
+    /**
+     * The data entry person who asked.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
     }
 
+    /**
+     * The supervisor who passed it on to operations.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function forwarder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'forwarded_by');
     }
 
+    /**
+     * Who agreed or declined.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function answerer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'answered_by');
     }
 
+    /** Only an approved list needs operations. A refused person on an open list is settled in the office. */
+    public function needsOperations(): bool
+    {
+        return $this->import->stage === ListStage::Approved;
+    }
+
+    /** Who has to act now, in the language of the reader. */
     public function statusLabel(): string
     {
         return match ($this->status) {

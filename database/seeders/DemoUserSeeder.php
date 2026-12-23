@@ -36,7 +36,7 @@ class DemoUserSeeder extends Seeder
     /** An older demo account keeps its password and only gets its new name, unless someone already uses it. */
     private function add(string $email, string $name, Role $role, ?Office $office = null): void
     {
-        $user = User::firstWhere('email', $email) ?? new User(['email' => $email, 'role' => $role, 'office_id' => $office?->id, 'password' => self::PASSWORD]);
+        $user = User::firstWhere('email', $email) ?? (new User)->forceFill(['email' => $email, 'role' => $role, 'office_id' => $office?->id, 'password' => self::PASSWORD]);
         $username = UserAccounts::username($role, strtolower($name), $office);
 
         if (($user->exists && ! str_contains($user->name, ' ')) || User::where('username', $username)->whereKeyNot($user->id)->exists()) {

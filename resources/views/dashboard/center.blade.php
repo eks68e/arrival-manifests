@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title', __($summary->office->name))
 @section('content')
-    <p><a href="{{ route('dashboard') }}">{{ __('Dashboard') }}</a></p>
+    <p><a href="{{ route('dashboard') }}">{{ __('Home') }}</a></p>
     <h1>{{ __($summary->office->name) }}</h1>
     <p class="muted">{{ __('Center :number', ['number' => $summary->office->number]) }} - <bdi>{{ $summary->office->code }}</bdi></p>
     <div class="tiles">

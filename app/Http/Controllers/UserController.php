@@ -14,6 +14,7 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    /** All accounts, with filters. */
     public function index(Request $request): View
     {
         Gate::authorize('manage-users');
@@ -31,6 +32,7 @@ class UserController extends Controller
         ]);
     }
 
+    /** An empty form. */
     public function create(): View
     {
         Gate::authorize('manage-users');
@@ -38,6 +40,7 @@ class UserController extends Controller
         return $this->form(new User);
     }
 
+    /** The form of an existing account. */
     public function edit(User $user): View
     {
         Gate::authorize('manage-users');
@@ -45,6 +48,7 @@ class UserController extends Controller
         return $this->form($user);
     }
 
+    /** Create an account. There is no public registration: only an administrator can do this. */
     public function store(Request $request, UserAccounts $accounts): RedirectResponse
     {
         Gate::authorize('manage-users');
@@ -53,6 +57,7 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('message', __('The user was created.'));
     }
 
+    /** Change an account. Accounts are stopped, never deleted, because decisions refer to them. */
     public function update(Request $request, User $user, UserAccounts $accounts): RedirectResponse
     {
         Gate::authorize('manage-users');
@@ -61,11 +66,17 @@ class UserController extends Controller
         return redirect()->route('users.index')->with('message', __('The user was changed.'));
     }
 
+    /** The same form for a new and an existing account. */
     private function form(User $user): View
     {
         return view('users.form', ['user' => $user, 'roles' => Role::cases(), 'offices' => Office::orderBy('id')->get()]);
     }
 
+    /**
+     * Check the form. Only office roles get an office.
+     *
+     * @return array<string, mixed>
+     */
     private function values(Request $request, ?User $user = null): array
     {
         $values = $request->validate([

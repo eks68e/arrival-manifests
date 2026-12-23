@@ -29,4 +29,10 @@ enum ListStage: string
     {
         return $this === self::WithOffice || $this === self::Returned;
     }
+
+    /** With data entry or the supervisor: operations has nothing to do with it yet. */
+    public function isInOffice(): bool
+    {
+        return $this !== self::OperationsReview && $this !== self::Approved;
+    }
 }

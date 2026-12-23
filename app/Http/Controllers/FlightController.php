@@ -19,6 +19,7 @@ class FlightController extends Controller
     /** Refused, removed and repeated rows do not travel. */
     private const TRAVELLERS = [RecordStatus::Accepted, RecordStatus::Fixed, RecordStatus::Waiting];
 
+    /** The flights of each center, without mixing the centers. */
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Group::class);
@@ -28,6 +29,7 @@ class FlightController extends Controller
         return view('flights.index', ['centers' => $offices->map(fn (Office $office) => new OfficeSummary($office))]);
     }
 
+    /** The people on one flight of one center. */
     public function show(Request $request, Group $group): View
     {
         Gate::authorize('view', $group);

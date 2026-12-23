@@ -10,7 +10,10 @@ use Illuminate\Support\Collection;
 /** Tells people what happened. Called inside the same transaction as the step itself. */
 class Notifier
 {
-    /** @param Collection<int, User> $people */
+    /**
+     * @param  Collection<int, User>  $people
+     * @param  array<string, string>  $params
+     */
     public function tell(Collection $people, string $title, array $params, string $url, ?string $body = null): void
     {
         foreach ($people->unique('id') as $person) {

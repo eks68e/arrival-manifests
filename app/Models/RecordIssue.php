@@ -4,15 +4,15 @@ namespace App\Models;
 
 use App\Enums\IssueCode;
 use App\Support\SourceRef;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
+#[Fillable(['code', 'scope', 'detail', 'params'])]
 class RecordIssue extends Model
 {
     public const RECORD = 'record';
 
     public const LIST = 'list';
-
-    protected $guarded = [];
 
     protected $casts = ['code' => IssueCode::class, 'params' => 'array'];
 

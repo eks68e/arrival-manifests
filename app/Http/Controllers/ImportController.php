@@ -8,6 +8,7 @@ use App\Enums\IssueCode;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
+use App\Importing\ColumnsUnknown;
 use App\Importing\ImportFailed;
 use App\Importing\ManifestImporter;
 use App\Models\Decision;
@@ -16,14 +17,17 @@ use App\Models\Office;
 use App\Models\RecordChange;
 use App\Models\User;
 use App\Reports\OfficeSummary;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ImportController extends Controller
 {
+    /** The current list of each office this person may see, and the upload form for data entry. */
     public function index(Request $request, ManifestImporter $importer): View
     {
         $user = $request->user();
@@ -42,6 +46,7 @@ class ImportController extends Controller
         ]);
     }
 
+    /** Upload a file. Data entry can only upload for their own office. */
     public function store(Request $request, ManifestImporter $importer): RedirectResponse
     {
         Gate::authorize('upload', ManifestImport::class);
@@ -57,6 +62,11 @@ class ImportController extends Controller
                 $request->user(),
                 $request->boolean('replace'),
             );
+        } catch (ColumnsUnknown) {
+            $file = $request->file('file');
+            ColumnController::keep($request->user(), $file->getContent(), $file->getClientOriginalName(), $request->boolean('replace'));
+
+            return redirect()->route('imports.columns');
         } catch (ImportFailed $e) {
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
         }
@@ -66,6 +76,7 @@ class ImportController extends Controller
             : __('This exact file is already the current list. Nothing was changed.'));
     }
 
+    /** One list: its people, problems, corrections and next step. */
     public function show(Request $request, ManifestImport $import, ListWorkflow $workflow): View
     {
         Gate::authorize('view', $import);
@@ -100,8 +111,12 @@ class ImportController extends Controller
         ]);
     }
 
-    /** Why the list came back, since data entry last handed it over: first operations (also by agreeing to reopen it), then the supervisor. */
-    private function returns(ManifestImport $import)
+    /**
+     * Why the list came back, since data entry last handed it over: first operations (also by agreeing to reopen it), then the supervisor.
+     *
+     * @return Collection<int, Decision>
+     */
+    private function returns(ManifestImport $import): Collection
     {
         if (! in_array($import->stage, [ListStage::Returned, ListStage::ReturnedToSupervisor], true)) {
             return collect();
@@ -114,6 +129,11 @@ class ImportController extends Controller
             ->orderBy('id')->get();
     }
 
+    /**
+     * Counts the records of each state in one query, instead of one query for each state.
+     *
+     * @return array<string, Closure>
+     */
     private function statusCounts(): array
     {
         $counts = [];
@@ -124,7 +144,12 @@ class ImportController extends Controller
         return $counts;
     }
 
-    private function fixCounts(ManifestImport $import)
+    /**
+     * What the system corrected in this file, and how often.
+     *
+     * @return Collection<int, RecordChange>
+     */
+    private function fixCounts(ManifestImport $import): Collection
     {
         return RecordChange::query()
             ->whereIn('import_record_id', $import->records()->select('id'))

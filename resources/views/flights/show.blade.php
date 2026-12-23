@@ -48,9 +48,9 @@
                 <tr>
                     <td><a href="{{ route('records.show', $person) }}"><bdi>{{ $person->name ?? \App\Support\SourceRef::label($person->source_ref) }}</bdi></a>@if ($person->name_ar)<br><bdi class="muted">{{ $person->name_ar }}</bdi>@endif</td>
                     <td><bdi class="short">{{ $person->passport_no ?? '-' }}</bdi></td>
-                    <td>{{ $sexNames[$person->sex] ?? '-' }}</td>
+                    <td>{{ $sexNames[$person->sex ?? ''] ?? '-' }}</td>
                     <td><bdi class="short">{{ $person->birth_date ?? '-' }}</bdi></td>
-                    <td>{{ $countries[$person->nationality] ?? $person->nationality ?? '-' }}</td>
+                    <td>{{ $countries[$person->nationality ?? ''] ?? $person->nationality ?? '-' }}</td>
                     <td><bdi class="short">{{ $person->mobile ?? '-' }}</bdi></td>
                     <td><span @class(['tag', 'accepted' => $person->status->isConfirmed(), 'waiting' => ! $person->status->isConfirmed()])>{{ $person->status->isConfirmed() ? __('Confirmed') : __('Waiting') }}</span>
                         @if (! $person->status->isConfirmed())<br><small>{{ $person->issues->map(fn ($i) => $i->code->label())->unique()->join(__('; ')) }}</small>@endif</td>

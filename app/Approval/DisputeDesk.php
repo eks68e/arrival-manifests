@@ -10,6 +10,7 @@ use App\Models\ImportRecord;
 use App\Models\PassportRuling;
 use App\Models\RecordIssue;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +19,7 @@ class DisputeDesk
 {
     public function __construct(private readonly ListReconciler $reconciler, private readonly DecisionLog $log, private readonly Notifier $notify) {}
 
-    /** @return Collection<string, Collection<int, ImportRecord>> the rows of all sides, by passport */
+    /** @return Collection<array-key, Rows<int, ImportRecord>> the rows of all sides, by passport */
     public function open(): Collection
     {
         return $this->rows(RecordIssue::where('code', IssueCode::TwoOffices)
@@ -27,12 +28,13 @@ class DisputeDesk
             ->where('manifest_imports.is_current', true)->distinct()->pluck('passport_no'));
     }
 
-    /** @return Collection<string, Collection<int, ImportRecord>> */
+    /** @return Collection<array-key, Rows<int, ImportRecord>> */
     public function settled(): Collection
     {
         return $this->rows(PassportRuling::distinct()->pluck('passport_no'))->diffKeys($this->open());
     }
 
+    /** Operations chooses the office a pilgrim travels with. The decision is kept, so later files follow it too. */
     public function settle(string $passport, int $officeId, User $by, string $reason): void
     {
         DB::transaction(function () use ($passport, $officeId, $by, $reason) {
@@ -62,6 +64,12 @@ class DisputeDesk
         });
     }
 
+    /**
+     * The counted rows of these passports in the current lists of all offices.
+     *
+     * @param  Collection<int, string>  $passports
+     * @return Collection<array-key, Rows<int, ImportRecord>>
+     */
     private function rows(Collection $passports): Collection
     {
         return ImportRecord::whereIn('passport_no', $passports)

@@ -55,6 +55,15 @@ class ImportTest extends TestCase
         $this->assertSame($before, Pilgrim::orderBy('id')->get()->toArray());
     }
 
+    /** The README tells people to run this command first. */
+    public function test_the_command_imports_the_three_files_and_can_be_repeated(): void
+    {
+        $this->artisan('manifests:import')->expectsOutputToContain('NHO: imported')->assertSuccessful();
+        $this->assertSame([199, 181, 187], ManifestImport::orderBy('office_id')->withCount('records')->pluck('records_count')->all());
+        $this->artisan('manifests:import')->expectsOutputToContain('NHO: already imported, nothing changed')->assertSuccessful();
+        $this->assertSame(3, ManifestImport::count());
+    }
+
     public function test_a_corrected_file_replaces_the_list_without_repeating_anyone(): void
     {
         $this->import('NHO');

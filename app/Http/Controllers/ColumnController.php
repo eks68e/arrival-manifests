@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Importing\ImportFailed;
+use App\Importing\LayoutGuesser;
+use App\Importing\ManifestImporter;
+use App\Models\FileLayout;
+use App\Models\ManifestImport;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/** The first file of a new office: the system proposes what each column holds, and data entry confirms it. */
+class ColumnController extends Controller
+{
+    /** Keep the file until its columns are confirmed. One for each person, so a new one replaces the old. */
+    public static function keep(User $user, string $contents, string $filename, bool $replace): void
+    {
+        Storage::put(self::path($user), $contents);
+        session(['waiting_file' => ['name' => $filename, 'replace' => $replace]]);
+    }
+
+    public function show(Request $request, LayoutGuesser $guesser): View|RedirectResponse
+    {
+        Gate::authorize('upload', ManifestImport::class);
+
+        if (($contents = $this->waiting($request)) === null) {
+            return redirect()->route('imports.index');
+        }
+
+        return view('imports.columns', [
+            'guess' => $guesser->guess($contents, $request->user()->office->groups()->pluck('code')->all()),
+            'filename' => $request->session()->get('waiting_file.name'),
+            'labels' => FileLayout::labels(),
+        ]);
+    }
+
+    public function store(Request $request, LayoutGuesser $guesser, ManifestImporter $importer): RedirectResponse
+    {
+        Gate::authorize('upload', ManifestImport::class);
+
+        if (($contents = $this->waiting($request)) === null) {
+            return redirect()->route('imports.index')->withErrors(['file' => __('Choose the file again.')]);
+        }
+
+        $guess = $guesser->guess($contents, []);
+        $titles = ['string', Rule::in($guess->titles)];
+        $rules = array_fill_keys(array_map(fn ($field) => "columns.{$field}", FileLayout::REQUIRED), ['required', ...$titles])
+            + array_fill_keys(array_map(fn ($field) => "columns.{$field}", FileLayout::OPTIONAL), ['nullable', ...$titles]);
+        $names = [];
+        foreach (FileLayout::labels() as $field => $label) {
+            $names["columns.{$field}"] = $label;
+        }
+        $columns = array_filter($request->validate($rules, [], $names)['columns'], fn ($title) => $title !== null);
+
+        if (count(array_unique($columns)) !== count($columns)) {
+            return back()->withInput()->withErrors(['columns' => __('One column was chosen for two values. Each value needs its own column.')]);
+        }
+
+        $file = $request->session()->get('waiting_file');
+        $layout = new FileLayout(['titles' => $guess->titles, 'columns' => $columns, 'delimiter' => $guess->delimiter]);
+
+        try {
+            $import = $importer->import($request->user()->office, $contents, $file['name'], $request->user(), $file['replace'], $layout);
+        } catch (ImportFailed $e) {
+            return back()->withInput()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        Storage::delete(self::path($request->user()));
+        $request->session()->forget('waiting_file');
+
+        return redirect()->route('imports.show', $import)->with('message', __('The file was imported. The next file with the same columns is read without asking.'));
+    }
+
+    private function waiting(Request $request): ?string
+    {
+        return $request->session()->has('waiting_file') ? Storage::get(self::path($request->user())) : null;
+    }
+
+    private static function path(User $user): string
+    {
+        return "waiting/{$user->id}";
+    }
+}

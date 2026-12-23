@@ -10,6 +10,7 @@ use Illuminate\View\View;
 
 class DisputeController extends Controller
 {
+    /** Passports listed by two offices. Only operations sees both sides. */
     public function index(DisputeDesk $desk): View
     {
         Gate::authorize('settle-disputes');
@@ -17,6 +18,7 @@ class DisputeController extends Controller
         return view('disputes.index', ['open' => $desk->open(), 'settled' => $desk->settled()]);
     }
 
+    /** Choose the office the pilgrim travels with. */
     public function settle(Request $request, DisputeDesk $desk): RedirectResponse
     {
         Gate::authorize('settle-disputes');

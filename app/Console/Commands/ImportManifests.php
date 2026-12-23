@@ -21,6 +21,7 @@ class ImportManifests extends Command
 
     protected $description = 'Import one office file, or the three files in data/ when no office is given';
 
+    /** Import the three files the way an upload does, for a first look without logging in. */
     public function handle(ManifestImporter $importer): int
     {
         if ($this->argument('office') && ! $this->argument('file')) {
@@ -55,8 +56,8 @@ class ImportManifests extends Command
         }
 
         // Counted at the end: a later file can change an earlier office's records.
-        foreach (Office::whereIn('code', array_keys($files))->orderBy('id')->get() as $office) {
-            $records = $office->currentImport->records()->get();
+        foreach (Office::with('currentImport.records')->whereIn('code', array_keys($files))->orderBy('id')->get() as $office) {
+            $records = $office->currentImport->records;
             $table[] = [$office->code, $records->count(), ...array_map(fn ($s) => $records->where('status', $s)->count(), RecordStatus::cases())];
         }
 

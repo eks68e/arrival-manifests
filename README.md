@@ -1,8 +1,8 @@
-# Arrival manifests
+# JedX: arrival manifests
 
 Imports the pilgrim lists that Hajj offices send, cleans them, and shows what arrived, what the system changed and why.
 
-**Built so far:** Part 1, the import, and Part 2, people, permissions and approval. The reports are not built yet.
+**Built so far:** Part 1, the import, Part 2, people, permissions and approval, and Part 3, the two reports.
 
 ## Run it
 
@@ -31,6 +31,27 @@ Open the address it prints and log in. Upload the files from `data/` as the data
 
 A username is the role, the name and the number of the center: 1 Nusantara, 2 Indus, 3 Anatolia. The administrator types the name and the site builds the username. People can change only their own password (at least 10 characters, with letters and numbers).
 
+Somebody who forgot the password sends their name, job title and center number from the login page. The site never says whether such an account exists. An administrator sees the request, checks who it is outside the site, and sets a new password, which logs out every open session of that account.
+
+## Reports
+
+Data entry, supervisors and operations open both from the menu. An office gets only its own numbers, administrators get none. Each page downloads as CSV or Excel.
+
+- **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. The numbers come from `app/Reports/ArrivalsReport.php`.
+- **Data quality**, for the current file of each office: its state on arrival and now, every kind of change with an example and its row numbers, and why each person waits or was refused. The numbers come from `app/Reports/QualityReport.php`.
+
+## A new office, without new code
+
+1. The administrator adds the office, its data entry person and its supervisor (Offices, Users).
+2. Operations adds its groups, one by one or from a file with the columns of `groups.csv` (Groups). Without groups an office cannot upload.
+3. Data entry uploads the raw file. The site finds the separator, the line with the titles and what each column holds, by its title and by its values, and shows this with examples. **Nothing is imported until the person confirms the columns**, because one wrong column would spoil every pilgrim. The next file with the same titles is read without asking.
+
+After that the file passes the same rules as the others. The code is in `app/Importing/LayoutGuesser.php` and `app/Importing/Parsers/LayoutParser.php`. The first three offices keep their own parsers.
+
+Try it with the made-up office in `samples/`: `office-d-groups.csv` (code `MHO`), `office-d-manifest.csv` with 200 people, and `office-d-expected.csv`, the right answer for every line. `tests/Feature/NewOfficeTest.php` compares all 200.
+
+Not covered: Excel files (save as CSV), JSON from a new office, and names split over two columns.
+
 ## Permissions and approval
 
 Forward: data entry -> office supervisor -> operations -> approved and locked.
@@ -39,6 +60,7 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - **Who** may do something is in `app/Policies`. **When** it is possible is in `app/Approval/ListWorkflow.php`.
 - An office that asks for another office's list or record gets "not found", so it does not learn that it exists. Administrators manage accounts and do not see pilgrims.
 - A list with open problems cannot move on. The office corrects each person or takes them off with a reason. A passport listed by two offices does not stop the office from sending its list, but it stops approval.
+- A person the system refused cannot be corrected or taken off directly. Data entry sends a request with the right values, the supervisor agrees (the change is made at once) or declines, and the answer goes back to data entry. A list cannot be sent to operations while such a request is unanswered, and a new file closes the requests about the old one.
 - Records can be edited only while the list is with the office. After approval data entry asks, the supervisor passes the request on or declines it, and operations agrees or declines. One record can be changed, or the whole list reopened, which then needs the full approval again.
 - A passport listed by two offices is settled by operations, the only role that sees both sides. Each office sees its own record and that "another office" listed the passport, without its name or data.
 - Another office's new file can never change an approved list. The newcomer waits.
@@ -49,7 +71,7 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
 - Everyone can write to everyone, except across two offices, because offices must not learn about each other.
 - Flights: each center sees its own flights and the people on them. Operations sees every center, one after the other. Administrators see none.
-- Each role has its own dashboard. The numbers come from `app/Reports/OfficeSummary.php`.
+- Each role has its own first page. The arrivals on it can be narrowed by state, day and office, and every number is added up from the table below it (`resources/views/parts/arrivals-panel.blade.php`). The numbers come from `app/Reports/OfficeSummary.php`.
 
 `tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards.
 
@@ -60,6 +82,38 @@ The site is in English and Arabic (right to left). It starts in the browser's la
 ## Audit log
 
 `/audit` shows every record with each value before and after, its state and the reason for every change. The link on that page downloads the same log as an Excel file. A test fails if any value changes without a recorded reason.
+
+## Checks
+
+```sh
+php artisan test                                # the tests
+vendor/bin/phpstan analyse --memory-limit=1G    # types (Larastan, level 6)
+vendor/bin/pint --test                          # code style
+composer audit                                  # packages with known security holes
+```
+
+`.github/workflows/checks.yml` runs all four on GitHub for every push.
+
+Behind the normal checks there is a second line of defence, tested in `tests/Feature/SafeguardTest.php`:
+
+- **Sensitive fields are not mass assignable:** a person's role and office, the stage of a list and the state of a record are each set in one place only.
+- **The database refuses unknown values** for roles, stages, states, sex and more, and a group without places. SQLite cannot add a `CHECK` to an existing table, so triggers do it there.
+- **One person can upload 10 files a minute.**
+- **Repeated queries and misspelt fields stop the page while developing.** A field that may not be set raises an error in production too, instead of being dropped silently.
+
+## Regression test
+
+`tests/Feature/RegressionTest.php` compares every value of the 567 records in the three files with `tests/fixtures/expected-records.json`. If a change to the code moves one value, it fails and names the row, the old value and the new one. When the new result is meant, write it down again and read the difference in git:
+
+```sh
+UPDATE_EXPECTED=1 php artisan test --filter=RegressionTest
+```
+
+## Accuracy test
+
+`tests/Feature/AccuracyTest.php` makes files with a random layout (order and language of the columns, separator, date format, encoding) and plants 20 kinds of mistakes. `tests/Support/RandomFile.php` knows the right answer for each line and uses no code of the application. The same test holds strange values, such as the name "???" or an expiry in 2099.
+
+Import time for one file in a database that already holds the smaller ones: 200 people 0.3 s, 1,000 people 1.2 s, 3,000 people 3.9 s, 8,000 people 10 s. Every upload and correction compares the current lists of all offices again, so this time grows with the whole database and not only with the file. For 300 offices, compare only the offices that share a passport and run it in a queue. One Excel file of the audit log holds 6,000 people at most.
 
 ## Performance test
 
@@ -75,6 +129,8 @@ Measured on one 8-core Windows laptop, Apache with PHP 8.6, the three real files
 |---|---|---|
 | 20 people at once | 1.55 s, 2.1% errors | 0.27 s, no errors |
 | 60 people at once | 14.48 s, 1.0% errors | 0.88 s, no errors |
+
+Open each page once before measuring on Windows. The first visit prepares a page and saves it, and when 20 people do that in the same second, Windows refuses some of them (`rename(): Access is denied`). In two runs 26 and 37 of about 2,000 requests failed in the first two seconds and none after that. `view:cache` does not help on Windows, because Laravel saves the page under a path with `\` and looks for it under one with `/`.
 
 The cause was "database is locked": every page saves its session, and SQLite blocked readers during a write. `config/database.php` now uses WAL, waits up to 5 seconds for a lock and starts transactions as writers. `php artisan serve` handles one request at a time, so do not measure with it.
 

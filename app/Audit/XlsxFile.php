@@ -18,6 +18,7 @@ class XlsxFile
 
     private const WRAPPED = 2;
 
+    /** @var list<array{name: string, header: list<string>, rows: list<list<mixed>>, widths: list<int>, frozenColumns: int}> */
     private array $sheets = [];
 
     public function __construct(private readonly bool $rightToLeft = false) {}
@@ -32,6 +33,7 @@ class XlsxFile
         $this->sheets[] = compact('name', 'header', 'rows', 'widths', 'frozenColumns');
     }
 
+    /** The finished file. An xlsx is a zip of small XML files. */
     public function contents(): string
     {
         $types = $links = $list = '';
@@ -59,6 +61,11 @@ class XlsxFile
         ] + array_map(fn ($body) => $xml.$body, $files));
     }
 
+    /**
+     * One sheet, with a fixed title row and filters.
+     *
+     * @param  array{name: string, header: list<string>, rows: list<list<mixed>>, widths: list<int>, frozenColumns: int}  $sheet
+     */
     private function sheetXml(array $sheet): string
     {
         $columns = '';
@@ -83,7 +90,12 @@ class XlsxFile
             ."<cols>{$columns}</cols><sheetData>{$rows}</sheetData><autoFilter ref=\"{$range}\"/></worksheet>";
     }
 
-    /** Excel does not make rows taller for wrapped text when it opens a file, so the height is set here. */
+    /**
+     * Excel does not make rows taller for wrapped text when it opens a file, so the height is set here.
+     *
+     * @param  array<int, mixed>  $cells
+     * @param  list<int>  $widths
+     */
     private function rowXml(int $number, array $cells, array $widths): string
     {
         $xml = '';
@@ -92,7 +104,7 @@ class XlsxFile
             [$value, $colour] = is_array($cell) ? $cell : [$cell, null];
             $style = match (true) {
                 $colour === 'header' => self::HEADER,
-                isset(self::COLOURS[$colour]) => 3 + array_search($colour, array_keys(self::COLOURS), true),
+                isset(self::COLOURS[$colour ?? '']) => 3 + array_search($colour, array_keys(self::COLOURS), true),
                 default => self::WRAPPED,
             };
             $ref = $this->column($index).$number;
@@ -110,6 +122,7 @@ class XlsxFile
         return "<row r=\"{$number}\" ht=\"{$height}\" customHeight=\"1\">{$xml}</row>";
     }
 
+    /** The colours, borders and fonts the cells refer to by number. */
     private function stylesXml(string $namespace): string
     {
         $fills = '<fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF12403A"/></patternFill></fill>';
@@ -137,6 +150,7 @@ class XlsxFile
         return ($index >= 26 ? $this->column(intdiv($index, 26) - 1) : '').chr(65 + $index % 26);
     }
 
+    /** Names from the files may contain signs such as & and <, which would break the XML. */
     private function escape(string $value): string
     {
         return htmlspecialchars(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value), ENT_XML1 | ENT_QUOTES, 'UTF-8');

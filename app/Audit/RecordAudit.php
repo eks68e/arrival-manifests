@@ -34,10 +34,10 @@ class RecordAudit
         ];
     }
 
-    /** @return array<string, AuditLine> by field; needs office, group, changes and issues loaded */
+    /** @return array<string, AuditLine> by field; needs office, import.layout, group, changes and issues loaded */
     public function lines(ImportRecord $record): array
     {
-        $before = ManifestImporter::parserFor($record->office)->originals($record->raw);
+        $before = ManifestImporter::parserFor($record->office, $record->import->layout)->originals($record->raw);
         $after = [
             'group' => $record->group?->code,
             'flight' => $record->group?->flight_no,
@@ -87,7 +87,7 @@ class RecordAudit
     public function why(ImportRecord $record): string
     {
         return match ($record->status) {
-            RecordStatus::Duplicate => __('Same person as :row', ['row' => SourceRef::label($record->duplicateOf?->source_ref ?? '-')]),
+            RecordStatus::Duplicate => __('Same person as :row', ['row' => SourceRef::label($record->duplicateOf->source_ref ?? '-')]),
             RecordStatus::Waiting, RecordStatus::Refused => $record->issues->map->message()->join(' '),
             RecordStatus::Fixed => $record->changes->where('kind', RecordChange::CORRECTION)->map(fn ($change) => __($change->reason))->unique()->join(__('; ')),
             RecordStatus::Removed => (string) $record->removed_reason,

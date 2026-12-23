@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title') - {{ __('Arrival Manifests') }}</title>
+    <title>@yield('title') - JedX</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
 </head>
 <body @class(['guest' => auth()->guest()])>
@@ -12,25 +12,26 @@
         @php($me = auth()->user())
         <aside class="side" id="side">
             <div class="side-top">
-                <a class="logo" href="{{ route('dashboard') }}">@include('parts.icon', ['name' => 'plane']) {{ __('Arrival Manifests') }}</a>
+                <a class="logo" href="{{ route('dashboard') }}">@include('parts.brand')</a>
                 <button class="menu" type="button" aria-expanded="false" aria-controls="side">{{ __('Menu') }}</button>
             </div>
             <nav aria-label="{{ __('Menu') }}">
-                @foreach ($navigation as $item)
+                @foreach ($navigation as $index => $item)
+                    @if ($item['group'] && $item['group'] !== ($navigation[$index - 1]['group'] ?? null))<span class="nav-group">{{ $item['group'] }}</span>@endif
                     <a href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif>@include('parts.icon', ['name' => $item['icon']]) <span>{{ $item['label'] }}</span>
                         <span class="count" @if ($item['key']) data-count="{{ $item['key'] }}" @endif @if (! $item['count']) hidden @endif>{{ $item['count'] }}</span></a>
                 @endforeach
             </nav>
             <div class="me">
-                <strong><bdi>{{ $me->username }}</bdi></strong>
-                {{ $me->role?->label() }}@if ($me->office)<br>{{ __($me->office->name) }}@endif
+                <div class="who"><span class="avatar {{ substr($me->username, 0, 2) }}" aria-hidden="true">{{ strtoupper(substr($me->username, 0, 2)) }}</span>
+                    <div><strong><bdi>{{ $me->username }}</bdi></strong>{{ $me->role?->label() }}@if ($me->office)<br>{{ __($me->office->name) }}@endif</div></div>
                 <form method="post" action="{{ route('logout') }}">@csrf<button class="plain">{{ __('Log out') }}</button></form>
             </div>
         </aside>
     @endauth
     <div>
         <div class="bar">
-            @guest<strong>{{ __('Arrival Manifests') }}</strong>@else<span class="muted">{{ __('Makkah time') }}: <bdi>{{ now('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></span>@endguest
+            @guest<span class="logo">@include('parts.brand')</span>@else<span class="muted clock">@include('parts.icon', ['name' => 'clock']){{ __('Makkah time') }}: <bdi>{{ now('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></span>@endguest
             <span class="push"></span>
             @auth
                 @php($unreadNotices = collect($navigation)->firstWhere('key', 'notices')['count'])
@@ -41,8 +42,8 @@
             @endforeach
         </div>
         <main>
-            @if (session('message'))<div class="notice ok" role="status">{{ session('message') }}</div>@endif
-            @if ($errors->any())<div class="notice bad" role="alert">{{ $errors->first() }}</div>@endif
+            @if (session('message') && auth()->check())<div class="notice ok" role="status">{{ session('message') }}</div>@endif
+            @if ($errors->any() && auth()->check())<div class="notice bad" role="alert">{{ $errors->first() }}</div>@endif
             @yield('content')
         </main>
     </div>

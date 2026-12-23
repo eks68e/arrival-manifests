@@ -19,11 +19,13 @@ class CleanRow
 
     public function __construct(public readonly ParsedRow $source) {}
 
+    /** The same value written in the standard way. The record still counts as accepted. */
     public function format(string $field, mixed $old, ?string $new, string $reason): void
     {
         $this->change($field, $old, $new, RecordChange::FORMAT, $reason);
     }
 
+    /** The value itself changed, so the record counts as fixed by the system. */
     public function correct(string $field, mixed $old, ?string $new, string $reason): void
     {
         $this->change($field, $old, $new, RecordChange::CORRECTION, $reason);
@@ -35,6 +37,7 @@ class CleanRow
         $this->issues[] = ['code' => $code, 'detail' => $detail, 'params' => $params];
     }
 
+    /** Keep the old value next to the new one. Nothing is noted when they are equal. */
     private function change(string $field, mixed $old, ?string $new, string $kind, string $reason): void
     {
         $old = $old === null ? null : (string) $old;

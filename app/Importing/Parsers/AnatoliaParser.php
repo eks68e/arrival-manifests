@@ -11,6 +11,7 @@ use Exception;
 
 class AnatoliaParser implements ManifestParser
 {
+    /** Read the JSON export: groups, with their members inside. */
     public function parse(string $contents): ParsedFile
     {
         $data = json_decode(preg_replace('/^\xEF\xBB\xBF/', '', $contents), true);
@@ -29,6 +30,7 @@ class AnatoliaParser implements ManifestParser
         return new ParsedFile($rows);
     }
 
+    /** The values as they stand in the export. */
     public function originals(array $raw): array
     {
         $passports = array_filter($raw['docs'] ?? [], fn ($doc) => ($doc['type'] ?? null) === 'passport');
@@ -48,6 +50,12 @@ class AnatoliaParser implements ManifestParser
         ];
     }
 
+    /**
+     * One member, with the group and flight that the export writes only once for each group.
+     *
+     * @param  array<string, mixed>  $group
+     * @param  array<string, mixed>  $member
+     */
     private function row(array $group, array $member, int $position): ParsedRow
     {
         $flight = ['no' => $group['flight']['no'] ?? null, 'arrives' => $group['flight']['arrives'] ?? null];

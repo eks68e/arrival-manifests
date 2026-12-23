@@ -2,7 +2,7 @@
 @section('title', __('Change requests'))
 @section('content')
     <h1>{{ __('Change requests') }}</h1>
-    <p class="muted">{{ __('Data entry asks, the supervisor passes the request on, and operations agrees or declines.') }}</p>
+    <p class="muted">{{ __('For a person the system refused, the supervisor answers. For an approved list, the supervisor passes the request on and operations answers.') }}</p>
     @foreach ($requests as $change)
         <section class="scroll">
             <h2>{{ $change->kind->label() }} - {{ __($change->office->name) }} <span @class(['tag', 'waiting' => in_array($change->status, \App\Models\ChangeRequest::UNANSWERED, true), 'accepted' => $change->status === 'agreed', 'refused' => $change->status === 'declined'])>{{ $change->statusLabel() }}</span></h2>
@@ -10,6 +10,9 @@
                 @if ($change->record)<a href="{{ route('records.show', $change->record) }}"><bdi>{{ $change->record->name }}</bdi></a> (<bdi>{{ $change->record->passport_no }}</bdi>)
                 @else<a href="{{ route('imports.show', $change->manifest_import_id) }}">{{ __('Open list') }}</a>@endif
             </p>
+            @if ($change->record && $change->status === 'with_supervisor')
+                @foreach ($change->record->issues as $issue)<p><span class="tag refused">{{ $issue->code->label() }}</span> {{ $issue->message() }}</p>@endforeach
+            @endif
             @if ($change->changes)
                 @php($current = $corrector->current($change->record))
                 <table>
@@ -22,7 +25,8 @@
             @if ($change->answerer)<p><strong>{{ __('Answer') }}:</strong> <bdi>{{ \App\Support\Phrase::show($change->answer_reason) }}</bdi> <span class="muted">(<bdi>{{ $change->answerer->username }}</bdi>)</span></p>@endif
             @if ($change->status === 'with_supervisor' && auth()->user()->can('forward', $change))
                 <div class="actions">
-                    @include('parts.action', ['action' => route('change-requests.forward', $change), 'button' => __('Pass to operations')])
+                    @if ($change->needsOperations()) @include('parts.action', ['action' => route('change-requests.forward', $change), 'button' => __('Pass to operations')])
+                    @else @include('parts.action', ['action' => route('change-requests.supervisor-agree', $change), 'button' => __('Agree and change')]) @endif
                     @include('parts.action', ['action' => route('change-requests.supervisor-decline', $change), 'button' => __('Decline'), 'second' => true])
                 </div>
             @elseif ($change->status === 'open' && auth()->user()->can('answer', $change))

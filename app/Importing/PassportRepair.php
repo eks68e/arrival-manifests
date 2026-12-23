@@ -15,9 +15,16 @@ class PassportRepair
     /** Letters, then digits. These patterns are an assumption drawn from the three files. */
     private const PATTERN = ['IDN' => [1, 7], 'PAK' => [2, 7], 'TUR' => [1, 8]];
 
+    /** From this many passports on, and when 9 of 10 agree, a file shows the pattern of its nationality itself. */
+    private const ENOUGH_TO_LEARN = 20;
+
+    /** @var array<string, array{int, int}> */
+    private array $patterns = self::PATTERN;
+
     /** @param list<CleanRow> $rows */
     public function apply(array $rows): void
     {
+        $this->patterns = self::PATTERN + $this->learn($rows);
         $known = [];
         foreach ($rows as $row) {
             if ($this->matches($row)) {
@@ -32,7 +39,7 @@ class PassportRepair
                 continue;
             }
 
-            [$letters] = self::PATTERN[$row->values['nationality']];
+            [$letters] = $this->patterns[$row->values['nationality']] ?? [strcspn($number, '0123456789')];
             $repaired = substr($number, 0, $letters).str_replace('O', '0', substr($number, $letters));
 
             if ($repaired !== $number && isset($known[$this->personKey($row, $repaired)])) {
@@ -44,18 +51,62 @@ class PassportRepair
         }
     }
 
+    /**
+     * The usual pattern of each nationality in this file, for countries we have no pattern for.
+     *
+     * @param  list<CleanRow>  $rows
+     * @return array<string, array{int, int}>
+     */
+    private function learn(array $rows): array
+    {
+        $shapes = [];
+        foreach ($rows as $row) {
+            $number = $row->values['passport_no'] ?? null;
+
+            if ($number !== null && ($nationality = $row->values['nationality'] ?? null)) {
+                $shapes[$nationality][] = preg_match('/^([A-Z]*)(\d+)$/', $number, $m) ? strlen($m[1]).'-'.strlen($m[2]) : 'other';
+            }
+        }
+
+        $patterns = [];
+        foreach ($shapes as $nationality => $seen) {
+            $counts = array_count_values($seen);
+            arsort($counts);
+            $usual = (string) array_key_first($counts);
+
+            if (count($seen) >= self::ENOUGH_TO_LEARN && $usual !== 'other' && $counts[$usual] >= 0.9 * count($seen)) {
+                [$letters, $digits] = explode('-', $usual);
+                $patterns[$nationality] = [(int) $letters, (int) $digits];
+            }
+        }
+
+        return $patterns;
+    }
+
+    /**
+     * True when the number fits the pattern of the nationality. Without a pattern it must at least look like
+     * a passport: 6 to 9 letters and digits, and no letter O between digits. An unknown nationality is asked anyway.
+     */
     private function matches(CleanRow $row): bool
     {
         $number = $row->values['passport_no'] ?? null;
-        $pattern = self::PATTERN[$row->values['nationality'] ?? ''] ?? null;
+        $pattern = $this->patterns[$row->values['nationality'] ?? ''] ?? null;
 
-        if ($number === null) {
+        // The same digit throughout, such as A00000000, is written to fill the box.
+        if ($number === null || preg_match('/^[A-Z]*(\d)\1{4,}$/', $number)) {
             return false;
         }
 
-        return $pattern === null || preg_match("/^[A-Z]{{$pattern[0]}}\d{{$pattern[1]}}$/", $number) === 1;
+        if (($row->values['nationality'] ?? null) === null) {
+            return true;
+        }
+
+        return $pattern === null
+            ? preg_match('/^(?=.*\d)[A-Z0-9]{6,9}$/', $number) === 1 && ! preg_match('/\dO/', $number)
+            : preg_match("/^[A-Z]{{$pattern[0]}}\d{{$pattern[1]}}$/", $number) === 1;
     }
 
+    /** Passport, name and birth date together. Two rows with the same key are the same person. */
     private function personKey(CleanRow $row, string $passport): string
     {
         return implode('|', [$passport, Text::nameKey($row->values['name']), $row->values['birth_date']]);

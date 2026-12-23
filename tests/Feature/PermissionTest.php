@@ -40,7 +40,7 @@ class PermissionTest extends TestCase
 
     public function test_every_page_needs_a_login(): void
     {
-        $open = ['login', 'language', 'storage.local', 'storage.local.upload'];
+        $open = ['login', 'password-requests.create', 'password-requests.store', 'language', 'storage.local', 'storage.local.upload'];
 
         foreach (Route::getRoutes() as $route) {
             if ($route->uri() === 'up' || $route->uri() === 'login' || in_array($route->getName(), $open, true)) {
@@ -72,7 +72,11 @@ class PermissionTest extends TestCase
             route('notices.index') => [200, 200, 200, 200, 200, 200],
             route('account.edit') => [200, 200, 200, 200, 200, 200],
             route('users.index') => [403, 403, 403, 403, 403, 200],
+            route('offices.index') => [403, 403, 403, 403, 403, 200],
+            route('groups.index') => [403, 403, 403, 403, 200, 403],
+            route('imports.columns') => [302, 403, 302, 403, 403, 403],
             route('users.create') => [403, 403, 403, 403, 403, 200],
+            route('password-requests.index') => [403, 403, 403, 403, 403, 200],
             route('decisions.index') => [200, 200, 200, 200, 200, 200],
         ];
 
@@ -101,11 +105,15 @@ class PermissionTest extends TestCase
             [route('records.request-correction', $this->person), ['name' => 'Changed Name'], ['ihs-entry']],
             [route('records.request-removal', $this->person), [], ['ihs-entry']],
             [route('change-requests.forward', $change), [], ['ihs-supervisor']],
+            [route('change-requests.supervisor-agree', $change), [], ['ihs-supervisor']],
             [route('change-requests.supervisor-decline', $change), [], ['ihs-supervisor']],
             [route('change-requests.agree', $change), [], ['operations']],
             [route('change-requests.decline', $change), [], ['operations']],
             [route('disputes.settle'), ['passport_no' => 'X', 'office_id' => 1], ['operations']],
             [route('users.store'), [], ['admin']],
+            [route('offices.store'), [], ['admin']],
+            [route('groups.store'), [], ['operations']],
+            [route('imports.columns.store'), [], ['ihs-entry', 'nho-entry']],
         ];
         $before = [$this->person->fresh()->toArray(), $this->list->fresh()->toArray(), Decision::count(), User::count()];
 
@@ -193,7 +201,7 @@ class PermissionTest extends TestCase
         $this->post('/logout');
         $this->post('/login', ['username' => $user->email, 'password' => 'correct-password'])->assertRedirect('/'); // older accounts
 
-        $user->update(['is_active' => false]);
+        $user->forceFill(['is_active' => false])->save();
         $this->actingAs($user)->get('/')->assertRedirect('/login');
         $this->assertGuest();
         $this->post('/login', ['username' => $user->username, 'password' => 'correct-password'])->assertSessionHasErrors('username');
@@ -206,9 +214,9 @@ class PermissionTest extends TestCase
 
     private function approvedRequest()
     {
-        $this->list->update(['stage' => ListStage::Approved]);
+        $this->list->forceFill(['stage' => ListStage::Approved])->save();
         $change = app(ChangeRequests::class)->askToRemove($this->person, $this->user('ihs-entry'), 'Cannot travel');
-        $this->list->update(['stage' => ListStage::WithOffice]);
+        $this->list->forceFill(['stage' => ListStage::WithOffice])->save();
 
         return $change;
     }

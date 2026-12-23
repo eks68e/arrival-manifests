@@ -17,6 +17,7 @@ class ListStageController extends Controller
 {
     public function __construct(private readonly ListWorkflow $workflow) {}
 
+    /** Data entry: to the supervisor. */
     public function submit(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('submit', $import);
@@ -25,6 +26,7 @@ class ListStageController extends Controller
         return back()->with('message', __('The list is now with the supervisor.'));
     }
 
+    /** Supervisor: to operations. */
     public function send(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('send', $import);
@@ -33,6 +35,7 @@ class ListStageController extends Controller
         return back()->with('message', __('The list is now with operations.'));
     }
 
+    /** Supervisor: back to data entry, if wanted to one person. */
     public function returnToDataEntry(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('returnToDataEntry', $import);
@@ -42,6 +45,7 @@ class ListStageController extends Controller
         return back()->with('message', __('The list was returned.'));
     }
 
+    /** Operations: back to the supervisor. */
     public function returnToOffice(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('returnToOffice', $import);
@@ -50,6 +54,7 @@ class ListStageController extends Controller
         return back()->with('message', __('The list was returned.'));
     }
 
+    /** Operations: approve and lock. */
     public function approve(Request $request, ManifestImport $import): RedirectResponse
     {
         Gate::authorize('approve', $import);
@@ -58,6 +63,7 @@ class ListStageController extends Controller
         return back()->with('message', __('The list is approved and locked.'));
     }
 
+    /** Data entry, after approval: ask to open the list again. */
     public function requestReopen(Request $request, ManifestImport $import, ChangeRequests $requests): RedirectResponse
     {
         Gate::authorize('requestChange', $import);

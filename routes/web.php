@@ -3,16 +3,21 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\ChangeRequestController;
+use App\Http\Controllers\ColumnController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecisionController;
 use App\Http\Controllers\DisputeController;
 use App\Http\Controllers\FlightController;
+use App\Http\Controllers\GroupController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\ListStageController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\NoticeController;
+use App\Http\Controllers\OfficeController;
+use App\Http\Controllers\PasswordRequestController;
 use App\Http\Controllers\RecordController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SetLocale;
@@ -28,6 +33,8 @@ Route::post('/language/{locale}', function (Request $request, string $locale) {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store']);
+    Route::get('/forgot-password', [PasswordRequestController::class, 'create'])->name('password-requests.create');
+    Route::post('/forgot-password', [PasswordRequestController::class, 'store'])->middleware('throttle:password-requests')->name('password-requests.store');
 });
 
 // Every page needs an active account. Each action also checks the person's role and office.
@@ -53,7 +60,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::post('/messages/{user}', [MessageController::class, 'store'])->middleware('throttle:30,1')->name('messages.store');
 
     Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
-    Route::post('/imports', [ImportController::class, 'store'])->name('imports.store');
+    Route::post('/imports', [ImportController::class, 'store'])->middleware('throttle:uploads')->name('imports.store');
+    Route::get('/imports/columns', [ColumnController::class, 'show'])->name('imports.columns');
+    Route::post('/imports/columns', [ColumnController::class, 'store'])->middleware('throttle:uploads')->name('imports.columns.store');
     Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
 
     Route::controller(ListStageController::class)->prefix('/imports/{import}')->name('lists.')->group(function () {
@@ -74,18 +83,34 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
         Route::post('/request-removal', 'requestRemoval')->name('request-removal');
     });
 
+    Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
+    Route::post('/groups', [GroupController::class, 'store'])->middleware('throttle:uploads')->name('groups.store');
+
     Route::get('/disputes', [DisputeController::class, 'index'])->name('disputes.index');
     Route::post('/disputes', [DisputeController::class, 'settle'])->name('disputes.settle');
 
     Route::get('/change-requests', [ChangeRequestController::class, 'index'])->name('change-requests.index');
     Route::post('/change-requests/{changeRequest}/forward', [ChangeRequestController::class, 'forward'])->name('change-requests.forward');
+    Route::post('/change-requests/{changeRequest}/supervisor-agree', [ChangeRequestController::class, 'agreeAsSupervisor'])->name('change-requests.supervisor-agree');
     Route::post('/change-requests/{changeRequest}/supervisor-decline', [ChangeRequestController::class, 'declineAsSupervisor'])->name('change-requests.supervisor-decline');
     Route::post('/change-requests/{changeRequest}/agree', [ChangeRequestController::class, 'agree'])->name('change-requests.agree');
     Route::post('/change-requests/{changeRequest}/decline', [ChangeRequestController::class, 'decline'])->name('change-requests.decline');
+
+    Route::controller(ReportController::class)->prefix('/reports')->name('reports.')->group(function () {
+        Route::get('/arrivals', 'arrivals')->name('arrivals');
+        Route::get('/arrivals/{format}', 'downloadArrivals')->whereIn('format', ['csv', 'xlsx'])->name('arrivals.download');
+        Route::get('/data-quality', 'quality')->name('quality');
+        Route::get('/data-quality/{format}', 'downloadQuality')->whereIn('format', ['csv', 'xlsx'])->name('quality.download');
+    });
 
     Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
     Route::get('/audit/export', [AuditController::class, 'export'])->name('audit.export');
     Route::get('/decisions', [DecisionController::class, 'index'])->name('decisions.index');
 
+    Route::get('/password-requests', [PasswordRequestController::class, 'index'])->name('password-requests.index');
+    Route::put('/password-requests/{passwordRequest}', [PasswordRequestController::class, 'update'])->name('password-requests.update');
+    Route::post('/password-requests/{passwordRequest}/decline', [PasswordRequestController::class, 'decline'])->name('password-requests.decline');
+    Route::get('/offices', [OfficeController::class, 'index'])->name('offices.index');
+    Route::post('/offices', [OfficeController::class, 'store'])->name('offices.store');
     Route::resource('users', UserController::class)->except(['show', 'destroy']);
 });

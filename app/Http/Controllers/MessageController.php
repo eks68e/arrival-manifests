@@ -11,11 +11,13 @@ use Illuminate\View\View;
 
 class MessageController extends Controller
 {
+    /** The people this person can write to. */
     public function index(Request $request): View
     {
         return $this->page($request->user());
     }
 
+    /** One conversation. Opening it marks the messages as read. */
     public function show(Request $request, User $user): View
     {
         Gate::authorize('message', $user);
@@ -25,6 +27,7 @@ class MessageController extends Controller
         return $this->page($me, $user);
     }
 
+    /** Send a message. The policy keeps offices apart. */
     public function store(Request $request, User $user): RedirectResponse
     {
         Gate::authorize('message', $user);
@@ -34,6 +37,7 @@ class MessageController extends Controller
         return redirect()->route('messages.show', $user);
     }
 
+    /** Both pages look the same, with or without an open conversation. */
     private function page(User $me, ?User $with = null): View
     {
         $people = User::reachableBy($me)->with('office')->orderBy('role')->orderBy('username')->get();

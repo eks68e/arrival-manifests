@@ -13,11 +13,13 @@ class LoginController extends Controller
 {
     private const MAX_ATTEMPTS = 5;
 
+    /** The login page. */
     public function show(): View
     {
         return view('login');
     }
 
+    /** Log in. Five wrong tries lock the name for a minute, and the message never says which part was wrong. */
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate(['username' => ['required', 'string', 'max:200'], 'password' => ['required', 'string']]);
@@ -42,6 +44,7 @@ class LoginController extends Controller
         return redirect()->intended('/');
     }
 
+    /** Log out, and keep only the chosen language. */
     public function destroy(Request $request): RedirectResponse
     {
         $locale = $request->session()->get('locale');

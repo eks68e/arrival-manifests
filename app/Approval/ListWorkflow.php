@@ -6,6 +6,7 @@ use App\Enums\DecisionAction;
 use App\Enums\IssueCode;
 use App\Enums\ListStage;
 use App\Enums\Role;
+use App\Models\ChangeRequest;
 use App\Models\ManifestImport;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -34,11 +35,17 @@ class ListWorkflow
         });
     }
 
+    /** The supervisor sends the list on, once the office has settled all of its own problems. */
     public function send(ManifestImport $list, User $by, ?string $reason = null): void
     {
         DB::transaction(function () use ($list, $by, $reason) {
             $this->move($list, [ListStage::SupervisorReview], ListStage::OperationsReview);
             $this->officeProblemsAreSettled($list);
+
+            if ($waiting = $list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->count()) {
+                throw new NotAllowedNow(__('Answer the change requests of this list first: :count.', ['count' => $waiting]));
+            }
+
             $this->log->record(DecisionAction::ListSent, $by, $reason, $list);
             $this->notify->tell($this->notify->everyone(Role::Reviewer), ':by sent the list of :office for approval.', ['by' => $by->username, 'office' => $list->office->name], $this->url($list), $reason);
             $this->tell($list, [Role::DataEntry], ':by sent your list to operations.', $by);
@@ -67,6 +74,7 @@ class ListWorkflow
         });
     }
 
+    /** Operations approves, and the list is locked. One open problem of any kind stops it. */
     public function approve(ManifestImport $list, User $by, string $reason): void
     {
         DB::transaction(function () use ($list, $by, $reason) {
@@ -81,6 +89,7 @@ class ListWorkflow
         });
     }
 
+    /** Stop a change to a list that is with somebody else, approved or replaced. */
     public function assertEditable(ManifestImport $list): void
     {
         if (! $list->is_current || ! $list->stage->isEditable()) {
@@ -94,6 +103,7 @@ class ListWorkflow
         return $list->openProblems()->whereHas('issues', fn ($query) => $query->where('code', '!=', IssueCode::TwoOffices))->count();
     }
 
+    /** Stop the list while the office still has something to settle. */
     private function officeProblemsAreSettled(ManifestImport $list): void
     {
         if ($open = $this->officeProblems($list)) {
@@ -120,6 +130,7 @@ class ListWorkflow
         $this->notify->tell($this->notify->office($list->office_id, ...$roles), $title, ['by' => $by->username], $this->url($list), $reason);
     }
 
+    /** Where a notice about the list leads. */
     private function url(ManifestImport $list): string
     {
         return route('imports.show', $list, absolute: false);

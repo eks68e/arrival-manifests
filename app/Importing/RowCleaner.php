@@ -15,17 +15,12 @@ class RowCleaner
         'f' => 'F', 'female' => 'F', 'p' => 'F', 'أنثى' => 'F', 'انثى' => 'F', '2' => 'F', // P: perempuan
     ];
 
-    private const NATIONALITY = [
-        'idn' => 'IDN', 'id' => 'IDN', 'indonesia' => 'IDN', 'إندونيسيا' => 'IDN',
-        'pak' => 'PAK', 'pk' => 'PAK', 'pakistan' => 'PAK', 'باكستان' => 'PAK', 'باكستاني' => 'PAK',
-        'tur' => 'TUR', 'tr' => 'TUR', 'turkey' => 'TUR', 'türkiye' => 'TUR',
-    ];
-
     private const MISSPELT_NATIONALITY = ['indonisia' => 'IDN'];
 
-    private const DIAL_CODE = ['NHO' => '62', 'IHS' => '92', 'APO' => '90'];
-
     private const OLDEST_AGE = 110;
+
+    /** Passports are valid for ten years at most in most countries. Later than this is a typing mistake. */
+    private const LONGEST_VALIDITY = 15;
 
     /** @param Collection<string, Group> $groups this office's groups, by code */
     public function __construct(
@@ -34,6 +29,13 @@ class RowCleaner
         private readonly DateReader $dates,
     ) {}
 
+    /** M, F, or null for a word we do not know. */
+    public static function sexOf(mixed $value): ?string
+    {
+        return self::SEX[mb_strtolower(Text::tidy($value))] ?? null;
+    }
+
+    /** Clean every value of a row. What cannot be decided with certainty becomes a problem for a person, never a guess. */
     public function clean(ParsedRow $source): CleanRow
     {
         $row = new CleanRow($source);
@@ -56,6 +58,7 @@ class RowCleaner
         return $row;
     }
 
+    /** The group decides the flight and arrival. An unknown one is never replaced, but a group on the same flight is suggested. */
     private function group(CleanRow $row): ?Group
     {
         $old = $row->source->fields['group'];
@@ -69,7 +72,7 @@ class RowCleaner
             return $group;
         }
 
-        $flight = $this->flightCode($row->source->fields['flight']);
+        $flight = $this->flightCode($row->source->fields['flight'] ?? null);
         $sameFlight = $this->groups->first(fn (Group $g) => $g->flight_no === $flight);
         $detail = match (true) {
             $code === '' && $sameFlight !== null => 'No group was given. The flight :flight belongs to :match: is that the right group?',
@@ -89,21 +92,35 @@ class RowCleaner
             return;
         }
 
-        $flight = $row->source->fields['flight'];
-        $this->flightCode($flight) === $group->flight_no
+        $sent = $row->source->fields;
+
+        if (! array_key_exists('flight', $sent)) {
+            $row->format('flight', null, $group->flight_no, 'Not in the file: taken from the operations list');
+        } else {
+            $flight = $sent['flight'];
+            $this->flightCode($flight) === $group->flight_no
             ? $row->format('flight', $flight, $group->flight_no, 'Flight number written in one way')
             : $row->correct('flight', $flight, $group->flight_no, 'Flight taken from groups.csv');
+        }
 
-        $old = $row->source->fields['arrival'];
+        if (! array_key_exists('arrival', $sent)) {
+            $row->format('arrival', null, $group->arrival(), 'Not in the file: taken from the operations list');
+
+            return;
+        }
+
+        $old = $sent['arrival'];
         $stated = $row->source->arrivalMakkah;
 
         match (true) {
             $stated === $group->arrival() => $row->format('arrival', $old, $group->arrival(), 'Same moment written in Makkah time, Gregorian'),
+            $stated === $group->arrivalDate() => $row->format('arrival', $old, $group->arrival(), 'Same day: the time was taken from the operations list'),
             $stated !== null && substr($stated, 0, 10) === $group->arrivalDate() => $row->correct('arrival', $old, $group->arrival(), 'Arrival time was different from groups.csv'),
             default => $row->correct('arrival', $old, $group->arrival(), 'Arrival day was different from groups.csv'),
         };
     }
 
+    /** Only spaces are tidied. The spelling of a name is never touched. */
     private function name(CleanRow $row): void
     {
         $old = $row->source->fields['name'];
@@ -115,15 +132,21 @@ class RowCleaner
             ? $row->issue(IssueCode::MissingName, 'No name was given.')
             : $row->format('name', $old, $name, 'Extra spaces removed');
 
+        // Letters of any language, with the signs that names use. "???", "N/A" and "12345" are not names.
+        if ($name !== '' && ($this->isBlank($name) || ! preg_match('/^(?=.*\p{L}.*\p{L})[\p{L}\p{M}\s.,\x27\x60\x{2018}\x{2019}\/()-]+$/u', $name))) {
+            $row->issue(IssueCode::MissingName, '":value" does not look like a name.', ['value' => $name]);
+        }
+
         if ($row->values['name_ar']) {
             $row->format('name_ar', $row->source->fields['name_ar'], $row->values['name_ar'], 'Extra spaces removed');
         }
     }
 
+    /** The Indonesian L and P, Arabic words and the numbers 1 and 2 are known. Anything else is asked. */
     private function sex(CleanRow $row): void
     {
         $old = $row->source->fields['sex'];
-        $sex = self::SEX[mb_strtolower(Text::tidy($old))] ?? null;
+        $sex = self::sexOf($old);
         $row->values['sex'] = $sex;
 
         $sex
@@ -131,14 +154,16 @@ class RowCleaner
             : $row->issue(IssueCode::MissingSex, 'The file says ":value", which does not tell us male or female.', ['value' => Text::tidy($old)]);
     }
 
+    /** A known spelling is only a format. A misspelt country counts as a correction. */
     private function nationality(CleanRow $row): void
     {
         $old = $row->source->fields['nationality'];
         $key = mb_strtolower(Text::tidy($old));
-        $row->values['nationality'] = self::NATIONALITY[$key] ?? self::MISSPELT_NATIONALITY[$key] ?? null;
+        $known = Countries::code($old);
+        $row->values['nationality'] = $known ?? self::MISSPELT_NATIONALITY[$key] ?? null;
 
-        if (isset(self::NATIONALITY[$key])) {
-            $row->format('nationality', $old, self::NATIONALITY[$key], 'Written as a 3-letter country code');
+        if ($known) {
+            $row->format('nationality', $old, $known, 'Written as a 3-letter country code');
         } elseif (isset(self::MISSPELT_NATIONALITY[$key])) {
             $row->correct('nationality', $old, self::MISSPELT_NATIONALITY[$key], 'Misspelt country name corrected');
         } else {
@@ -146,6 +171,7 @@ class RowCleaner
         }
     }
 
+    /** A birth date after arrival, or an age above 110, is a mistake that only the office can correct. */
     private function birthDate(CleanRow $row, ?Group $group): void
     {
         $old = $row->source->fields['birth_date'];
@@ -190,7 +216,7 @@ class RowCleaner
             return;
         }
 
-        $dial = self::DIAL_CODE[$this->office->code] ?? null;
+        $dial = $this->office->dial_code;
         $number = preg_replace('/[^\d+]/', '', Text::digits((string) $old));
 
         $number = match (true) {
@@ -211,6 +237,7 @@ class RowCleaner
         $row->format('mobile', $old, '+'.$number, 'Written in international format');
     }
 
+    /** The passport has to be valid on the day of arrival, not on the day of the import. */
     private function passport(CleanRow $row, ?Group $group): void
     {
         $row->values['passport_no'] = null;
@@ -218,7 +245,7 @@ class RowCleaner
 
         $passports = [];
         foreach ($row->source->passports as $passport) {
-            $number = mb_strtoupper(preg_replace('/\s+/u', '', (string) $passport['number']));
+            $number = mb_strtoupper(preg_replace('/\s+/u', '', Text::digits(Text::tidy($passport['number']))));
 
             if ($number !== '') {
                 $passports[] = ['old' => $passport['number'], 'number' => $number, 'old_expiry' => $passport['expires'], 'expiry' => $this->dates->read($passport['expires'])];
@@ -251,11 +278,21 @@ class RowCleaner
         $row->values['passport_expires'] = $chosen['expiry']['date'];
         $this->recordDate($row, 'passport_expires', $chosen['old_expiry'], $chosen['expiry']);
 
+        if ($group && (int) $chosen['expiry']['date'] > (int) $group->arrivalDate() + self::LONGEST_VALIDITY) {
+            $row->issue(IssueCode::UnclearDate, 'The passport expiry :date is more than :years years after arrival.', ['date' => $chosen['expiry']['date'], 'years' => self::LONGEST_VALIDITY]);
+        }
+
         if ($group && $chosen['expiry']['date'] < $group->arrivalDate()) {
             $row->issue(IssueCode::PassportExpired, 'The passport expires on :expiry, before arrival on :arrival.', ['expiry' => $chosen['expiry']['date'], 'arrival' => $group->arrivalDate()]);
         }
     }
 
+    /**
+     * Several passports: use the only one valid on arrival. When more are valid, ask.
+     *
+     * @param  list<array{old: mixed, number: string, old_expiry: mixed, expiry: array{date: string, reason: string, interpreted: bool}|null}>  $passports
+     * @return array{old: mixed, number: string, old_expiry: mixed, expiry: array{date: string, reason: string, interpreted: bool}|null}|null
+     */
     private function choosePassport(CleanRow $row, array $passports, ?Group $group): ?array
     {
         if (count($passports) === 1) {
@@ -286,6 +323,11 @@ class RowCleaner
         return $chosen;
     }
 
+    /**
+     * A date that needed interpreting counts as a correction. One that was only written differently does not.
+     *
+     * @param  array{date: string, reason: string, interpreted: bool}  $read
+     */
     private function recordDate(CleanRow $row, string $field, mixed $old, array $read): void
     {
         $read['interpreted']
@@ -293,11 +335,13 @@ class RowCleaner
             : $row->format($field, $old, $read['date'], $read['reason']);
     }
 
+    /** For comparing: "SV 123" and "sv-123" are the same flight. */
     private function flightCode(mixed $value): string
     {
         return mb_strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $value));
     }
 
+    /** Offices also write "N/A" or "-" for an empty value. */
     private function isBlank(mixed $value): bool
     {
         return in_array(mb_strtolower(Text::tidy($value)), ['', 'n/a', 'na', 'null', '-'], true);

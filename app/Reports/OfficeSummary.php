@@ -29,16 +29,19 @@ class OfficeSummary
         $this->groups = $this->groups();
     }
 
+    /** All rows of the file, including repeated and refused ones. */
     public function records(): int
     {
         return array_sum($this->counts);
     }
 
+    /** Accepted and fixed: these people travel. */
     public function confirmed(): int
     {
         return $this->counts['accepted'] + $this->counts['fixed'];
     }
 
+    /** People a person still has to decide about. */
     public function waiting(): int
     {
         return $this->counts['waiting'];
@@ -50,6 +53,7 @@ class OfficeSummary
         return $this->waiting() - $this->groups->sum('waiting');
     }
 
+    /** All places in the groups of this office. */
     public function places(): int
     {
         return $this->groups->sum('capacity');
@@ -61,7 +65,11 @@ class OfficeSummary
         return $this->records() ? intdiv(($this->records() - $this->waiting()) * 100, $this->records()) : 0;
     }
 
-    /** The people in the file by state, without repeated rows. @return array<string, int> */
+    /**
+     * The people in the file by state, without repeated rows.
+     *
+     * @return array<string, int>
+     */
     public function people(): array
     {
         return array_filter([
@@ -72,13 +80,21 @@ class OfficeSummary
         ]);
     }
 
-    /** Open problems by kind, the most common first. */
+    /**
+     * Open problems by kind, the most common first.
+     *
+     * @return Collection<int, RecordIssue>
+     */
     public function problems(): Collection
     {
         return $this->list ? self::problemsOf($this->list) : collect();
     }
 
-    /** Repeated and removed rows are left out: they need nothing more. */
+    /**
+     * Repeated and removed rows are left out: they need nothing more.
+     *
+     * @return Collection<int, RecordIssue>
+     */
     public static function problemsOf(ManifestImport $list): Collection
     {
         return RecordIssue::query()
@@ -86,6 +102,11 @@ class OfficeSummary
             ->selectRaw('code, count(*) as total')->groupBy('code')->orderByDesc('total')->get();
     }
 
+    /**
+     * Each group with its confirmed and waiting people, counted in two queries for all groups together.
+     *
+     * @return Collection<int, Group>
+     */
     private function groups(): Collection
     {
         $confirmed = Pilgrim::where('is_active', true)->where('office_id', $this->office->id)->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');

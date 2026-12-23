@@ -1,9 +1,12 @@
 @extends('layout')
-@section('title', __('Dashboard'))
+@section('title', __('Home'))
 @php use App\Enums\Role; $active = $users->where('is_active', true); @endphp
 @section('content')
-    <div class="head"><h1>{{ __('Welcome, :name', ['name' => auth()->user()->name]) }}</h1><a class="button" href="{{ route('users.create') }}">{{ __('Add a user') }}</a></div>
-    <p class="muted">{{ __('Administrators manage accounts. They do not see pilgrims.') }}</p>
+    @if ($passwordRequests)
+        @include('parts.hero', ['place' => auth()->user()->role->label(), 'title' => __('Password requests wait for you'), 'text' => __('Check who asks, then set a new password: :count.', ['count' => $passwordRequests]), 'target' => route('password-requests.index')])
+    @else
+        @include('parts.hero', ['place' => auth()->user()->role->label(), 'title' => __('Users and roles'), 'text' => __('Administrators manage accounts. They do not see pilgrims.'), 'target' => route('users.create'), 'button' => __('Add a user')])
+    @endif
     <div class="tiles">
         @foreach ([[Role::DataEntry, 'file'], [Role::Supervisor, 'check'], [Role::Reviewer, 'search'], [Role::Administrator, 'lock']] as [$role, $icon])
             @include('parts.tile', ['label' => $role->label(), 'number' => $active->where('role', $role)->count(), 'icon' => $icon, 'url' => route('users.index', ['role' => $role->value]), 'note' => __('Active accounts')])

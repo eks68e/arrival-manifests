@@ -11,7 +11,7 @@
                 <p class="muted">{{ __('A new file replaces the whole current list of your office, so it must contain all of its pilgrims.') }}</p>
                 <form class="row" method="post" action="{{ route('imports.store') }}" enctype="multipart/form-data">
                     @csrf
-                    <div>
+                    <div class="drop">@include('parts.icon', ['name' => 'upload'])
                         <label for="file">{{ __('File (CSV or JSON)') }}</label>
                         <input id="file" type="file" name="file" accept=".csv,.txt,.json" required>
                     </div>
@@ -31,7 +31,7 @@
                 <tr>
                     <td>{{ __($office->name) }}</td>
                     @if ($import)
-                        <td>{{ $import->stage->label() }}</td>
+                        <td><span class="tag stage {{ $import->stage->value }}">{{ $import->stage->label() }}</span></td>
                         <td class="n">{{ collect($statuses)->sum(fn ($s) => $import->{$s->value.'_count'}) }}</td>
                         @foreach ($statuses as $status)<td class="n">{{ $import->{$status->value.'_count'} }}</td>@endforeach
                         <td><a href="{{ route('imports.show', $import) }}">{{ __('Open list') }}</a></td>

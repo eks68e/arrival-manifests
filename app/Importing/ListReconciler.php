@@ -64,6 +64,11 @@ class ListReconciler
         return $this->syncPilgrims($records, $cause);
     }
 
+    /**
+     * Rows of one office with the same passport: a repeat, two groups for one person, or two people.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
     private function compareInsideOffices(Collection $records): void
     {
         $repeated = $records->whereNotNull('passport_no')
@@ -94,13 +99,34 @@ class ListReconciler
             }
 
             if ($kept->count() > 1) {
-                $places = $kept->map(fn ($r) => ($r->group?->code ?? '?')." ({$r->source_ref})")->values()->all();
+                $places = $kept->map(fn ($r) => ($r->group->code ?? '?')." ({$r->source_ref})")->values()->all();
                 $this->flag($kept, IssueCode::TwoGroups, 'This person is in more than one group: :places. Which one is right?', ['places' => $places]);
             }
         }
+
+        $this->findSecondPassports($records);
     }
 
-    /** The messages never name the other office or show its data. */
+    /**
+     * One pilgrim has one passport. The same name, birth date, sex and nationality with two numbers would be counted twice.
+     * A row with an expired passport is refused already, so it does not count here.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
+    private function findSecondPassports(Collection $records): void
+    {
+        $records->reject(fn (ImportRecord $r) => $r->passport_no === null || $r->name === null || $r->birth_date === null
+                || isset($this->duplicateOf[$r->id]) || $r->issues->contains(fn (RecordIssue $issue) => $issue->code->isRefusal()))
+            ->groupBy(fn (ImportRecord $r) => implode('|', [$r->office_id, Text::nameKey($r->name), $r->birth_date, $r->sex, $r->nationality]))
+            ->filter(fn (Collection $rows) => $rows->pluck('passport_no')->unique()->count() > 1)
+            ->each(fn (Collection $rows) => $this->flag($rows, IssueCode::TwoPassports, 'These rows have the same name and birth date but different passports: :rows. Take off the wrong one. If they are two people, write each full name as in the passport.', ['rows' => $this->refs($rows)]));
+    }
+
+    /**
+     * The messages never name the other office or show its data.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
     private function compareBetweenOffices(Collection $records): void
     {
         $records = $records->whereNotNull('passport_no')->reject(fn (ImportRecord $r) => isset($this->duplicateOf[$r->id]));
@@ -117,6 +143,7 @@ class ListReconciler
             ->each(fn (Collection $rows) => $this->flag($rows->reject($locked), IssueCode::TwoOffices, 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
     }
 
+    /** The one state of a record. The order matters: refused is stronger than waiting, waiting stronger than fixed. */
     private function status(ImportRecord $record): RecordStatus
     {
         if ($record->removed_reason !== null) {
@@ -140,6 +167,10 @@ class ListReconciler
     /**
      * When more people are ready than the group can hold, nobody in it is confirmed:
      * choosing who stays, for example by file order, would be a guess.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  array<int, RecordStatus>  $statuses  by record id
+     * @return array<int, RecordStatus>
      */
     private function holdOverfullGroups(Collection $records, array $statuses): array
     {
@@ -162,6 +193,11 @@ class ListReconciler
         return $statuses;
     }
 
+    /**
+     * Replace the problems that came from comparing rows. Those found in a row itself stay.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
     private function saveIssues(Collection $records): void
     {
         $rows = [];
@@ -179,6 +215,12 @@ class ListReconciler
         }
     }
 
+    /**
+     * Save the new states, and note each one that changed and the file that caused it.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  array<int, RecordStatus>  $statuses  by record id
+     */
     private function saveStatuses(Collection $records, array $statuses, ManifestImport $cause): void
     {
         $history = [];
@@ -209,7 +251,12 @@ class ListReconciler
         }
     }
 
-    /** Make the pilgrims table match the confirmed records. People are switched off, never deleted. */
+    /**
+     * Make the pilgrims table match the confirmed records. People are switched off, never deleted.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @return array{added: int, updated: int, removed: int, unchanged: int}
+     */
     private function syncPilgrims(Collection $records, ManifestImport $cause): array
     {
         $summary = ['added' => 0, 'updated' => 0, 'removed' => 0, 'unchanged' => 0];
@@ -243,6 +290,12 @@ class ListReconciler
         return $summary;
     }
 
+    /**
+     * Give all these rows the same problem.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  array<string, mixed>  $params  values for the :names in the detail
+     */
     private function flag(Collection $records, IssueCode $code, string $detail, array $params = []): void
     {
         foreach ($records as $record) {
@@ -250,12 +303,21 @@ class ListReconciler
         }
     }
 
+    /**
+     * How many different answers the rows give.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  callable(ImportRecord): string  $key
+     */
     private function countDistinct(Collection $records, callable $key): int
     {
         return $records->map($key)->unique()->count();
     }
 
-    /** @return list<string> */
+    /**
+     * @param  Collection<int, ImportRecord>  $records
+     * @return list<string>
+     */
     private function refs(Collection $records): array
     {
         return $records->pluck('source_ref')->values()->all();

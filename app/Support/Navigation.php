@@ -7,12 +7,13 @@ use App\Enums\ListStage;
 use App\Enums\Role;
 use App\Models\ChangeRequest;
 use App\Models\ManifestImport;
+use App\Models\PasswordRequest;
 use App\Models\User;
 
 /** The side menu of each role. Hiding a link is only for comfort: every page checks the permission itself. */
 class Navigation
 {
-    /** @return list<array{label: string, url: string, icon: string, active: bool, count: int, key: ?string}> */
+    /** @return list<array{label: string, url: string, icon: string, active: bool, count: int, key: ?string, group: ?string}> */
     public static function for(User $user): array
     {
         $item = fn (string $label, string $route, string $icon, int $count = 0, ?string $key = null, ?bool $active = null) => [
@@ -20,31 +21,44 @@ class Navigation
             'active' => $active ?? request()->routeIs(explode('.', $route)[0].'.*', $route),
         ];
 
+        $reports = [
+            $item(__('Arrivals'), 'reports.arrivals', 'chart', active: request()->routeIs('reports.arrivals')),
+            $item(__('Data quality'), 'reports.quality', 'shield', active: request()->routeIs('reports.quality')),
+            $item(__('Audit log'), 'audit.index', 'search'),
+        ];
+
         $work = match ($user->role) {
             Role::DataEntry, Role::Supervisor => [
                 $item($user->hasRole(Role::DataEntry) ? __('Lists and upload') : __('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
                 $item(__('Flights'), 'flights.index', 'plane'),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
-                $item(__('Audit log'), 'audit.index', 'search'),
             ],
             Role::Reviewer => [
                 $item(__('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
                 $item(__('Flights'), 'flights.index', 'plane'),
+                $item(__('Groups'), 'groups.index', 'people'),
                 $item(__('Between offices'), 'disputes.index', 'split', app(DisputeDesk::class)->open()->count()),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
-                $item(__('Audit log'), 'audit.index', 'search'),
             ],
-            Role::Administrator => [$item(__('Users'), 'users.index', 'people')],
+            Role::Administrator => [
+                $item(__('Users'), 'users.index', 'people'),
+                $item(__('Offices'), 'offices.index', 'home'),
+                $item(__('Password requests'), 'password-requests.index', 'key', PasswordRequest::where('status', PasswordRequest::OPEN)->count()),
+            ],
             default => [],
         };
 
+        $in = fn (?string $group, array $items) => array_map(fn (array $item) => $item + ['group' => $group], $items);
+
         return [
-            $item(__('Dashboard'), 'dashboard', 'home'),
-            ...$work,
-            $item(__('Decisions'), 'decisions.index', 'check'),
-            $item(__('Messages'), 'messages.index', 'mail', $user->receivedMessages()->whereNull('read_at')->count(), 'messages'),
-            $item(__('Notices'), 'notices.index', 'bell', $user->notices()->whereNull('read_at')->count(), 'notices'),
-            $item(__('My account'), 'account.edit', 'user'),
+            ...$in(null, [$item(__('Home'), 'dashboard', 'home')]),
+            ...$in(__('Work'), $work),
+            ...$in(__('Reports'), [...($user->hasRole(Role::Administrator) ? [] : $reports), $item(__('Decisions'), 'decisions.index', 'check')]),
+            ...$in(__('Contact'), [
+                $item(__('Messages'), 'messages.index', 'mail', $user->receivedMessages()->whereNull('read_at')->count(), 'messages'),
+                $item(__('Notices'), 'notices.index', 'bell', $user->notices()->whereNull('read_at')->count(), 'notices'),
+                $item(__('My account'), 'account.edit', 'user'),
+            ]),
         ];
     }
 
@@ -61,6 +75,7 @@ class Navigation
         return ManifestImport::visibleTo($user)->where('is_current', true)->whereIn('stage', $stages)->count();
     }
 
+    /** Change requests whose next answer is from this person. */
     public static function requestsWaitingFor(User $user): int
     {
         $status = match ($user->role) {

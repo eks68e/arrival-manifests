@@ -77,7 +77,7 @@ class ApprovalTest extends TestCase
         $list = $this->import('IHS');
         $this->step('ihs-entry', 'submit', $list, null)->assertSessionHasErrors('action');
 
-        $list->update(['stage' => ListStage::OperationsReview]);
+        $list->forceFill(['stage' => ListStage::OperationsReview])->save();
         $this->step('operations', 'approve', $list, 'Approve anyway')->assertSessionHasErrors('action');
         $this->assertSame(ListStage::OperationsReview, $list->fresh()->stage);
     }
@@ -289,7 +289,7 @@ class ApprovalTest extends TestCase
     private function approved(string $office): ManifestImport
     {
         $list = $this->withoutProblems($this->import($office));
-        $list->update(['stage' => ListStage::Approved]);
+        $list->forceFill(['stage' => ListStage::Approved])->save();
 
         return $list;
     }

@@ -9,23 +9,25 @@ use Illuminate\Auth\Access\Response;
 
 class ImportRecordPolicy
 {
+    /** Operations sees everyone, an office only its own pilgrims, an administrator nobody. */
     public function view(User $user, ImportRecord $record): Response
     {
         return $user->hasRole(Role::Reviewer) || $user->worksFor($record->office_id) ? Response::allow() : Response::denyAsNotFound();
     }
 
-    /** Before approval: data entry corrects directly. */
+    /** Before approval: data entry corrects directly. RecordCorrector stops this for a refused person. */
     public function correct(User $user, ImportRecord $record): Response
     {
         return $this->own($user, $record, Role::DataEntry);
     }
 
-    /** After approval: data entry asks. See ChangeRequestPolicy for who answers. */
+    /** After approval, or for a refused person: data entry asks. See ChangeRequestPolicy for who answers. */
     public function requestChange(User $user, ImportRecord $record): Response
     {
         return $this->own($user, $record, Role::DataEntry);
     }
 
+    /** The right role in the right office. The wrong office gives 404, the wrong role 403. */
     private function own(User $user, ImportRecord $record, Role $role): Response
     {
         $view = $this->view($user, $record);

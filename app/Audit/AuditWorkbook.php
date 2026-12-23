@@ -27,6 +27,11 @@ class AuditWorkbook
         return $file->contents();
     }
 
+    /**
+     * How many records of each office ended in each state.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
     private function totals(XlsxFile $file, Collection $records): void
     {
         $rows = $records->groupBy('office_id')->map(fn (Collection $own) => $this->totalRow(__($own->first()->office->name), $own))->values()->all();
@@ -37,6 +42,12 @@ class AuditWorkbook
         ], $rows, [30, 12, 14, 18, 20, 12, 14, 18, 18]);
     }
 
+    /**
+     * One line of the summary.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @return list<string|int|array{int, string}>
+     */
     private function totalRow(string $name, Collection $records): array
     {
         return [
@@ -47,7 +58,12 @@ class AuditWorkbook
         ];
     }
 
-    /** For each record: one row with its state and why, then one row for each value that changed or has a problem. */
+    /**
+     * For each record: one row with its state and why, then one row for each value that changed or has a problem.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  Collection<int, array<string, AuditLine>>  $lines
+     */
     private function details(XlsxFile $file, Collection $records, Collection $lines): void
     {
         $rows = [];
@@ -68,7 +84,12 @@ class AuditWorkbook
         ], $rows, [24, 13, 24, 13, 20, 22, 26, 22, 20, 70], frozenColumns: 3);
     }
 
-    /** One row for each record, every value before and after. */
+    /**
+     * One row for each record, every value before and after.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     * @param  Collection<int, array<string, AuditLine>>  $lines
+     */
     private function beforeAndAfter(XlsxFile $file, Collection $records, Collection $lines): void
     {
         $header = [__('Office'), __('In file'), __('Name'), __('State'), __('Why')];
@@ -89,7 +110,11 @@ class AuditWorkbook
         $file->addSheet(__('Before and after'), $header, $rows, [24, 13, 24, 20, 60, ...array_fill(0, count($header) - 5, 22)], frozenColumns: 3);
     }
 
-    /** What still has to be settled, and by whom. */
+    /**
+     * What still has to be settled, and by whom.
+     *
+     * @param  Collection<int, ImportRecord>  $records
+     */
     private function problems(XlsxFile $file, Collection $records): void
     {
         $rows = [];

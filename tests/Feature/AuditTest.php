@@ -29,7 +29,7 @@ class AuditTest extends TestCase
 
     public function test_no_value_in_the_real_files_changed_without_a_recorded_reason(): void
     {
-        $records = ImportRecord::with(['office', 'group', 'changes', 'issues'])->get();
+        $records = ImportRecord::with(['office', 'import.layout', 'group', 'changes', 'issues'])->get();
         $this->assertCount(567, $records);
 
         foreach ($records as $record) {
@@ -75,6 +75,17 @@ class AuditTest extends TestCase
         $this->assertStringNotContainsString('APO-001200', $response->getContent());
         $this->assertStringContainsString('The passport expires on 2026-07-06, before arrival on 2027-05-01.', $response->getContent());
         $this->assertStringContainsString('Same person as Line 4<', $response->getContent());
+    }
+
+    public function test_a_download_that_is_too_large_is_refused_with_advice(): void
+    {
+        $row = ImportRecord::first()->only(['manifest_import_id', 'office_id', 'group_id']) + ['raw' => '[]', 'source_ref' => 'Line 1'];
+        foreach (array_chunk(range(1000, 7000), 100) as $positions) {
+            ImportRecord::insert(array_map(fn ($position) => $row + ['position' => $position], $positions));
+        }
+
+        $this->actingAs($this->user('operations'))->get(route('audit.export'))->assertRedirect()->assertSessionHasErrors('action');
+        $this->get(route('audit.export', ['office' => 'IHS']))->assertOk()->assertDownload('audit-details.xlsx');
     }
 
     private function lines(string $office, string $ref): array

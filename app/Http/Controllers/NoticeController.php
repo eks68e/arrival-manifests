@@ -10,6 +10,7 @@ use Illuminate\View\View;
 
 class NoticeController extends Controller
 {
+    /** All notices of this person, the newest first. */
     public function index(Request $request): View
     {
         return view('notices.index', ['notices' => $request->user()->notices()->latest('id')->paginate(25)]);
@@ -24,6 +25,7 @@ class NoticeController extends Controller
         return redirect($notice->url);
     }
 
+    /** Mark everything as read. */
     public function readAll(Request $request): RedirectResponse
     {
         $request->user()->notices()->whereNull('read_at')->update(['read_at' => now()]);

@@ -1,16 +1,25 @@
 @extends('layout')
-@section('title', __('Dashboard'))
+@section('title', __('Home'))
+@php
+    [$title, $text, $target] = match (true) {
+        $waiting->isNotEmpty() => [__('Lists wait for your approval'), __('Check each list, then approve it or return it with a reason: :count.', ['count' => $waiting->count()]), route('imports.index')],
+        $requests > 0 => [__('Change requests wait for you'), __('Read each one and answer it: :count.', ['count' => $requests]), route('change-requests.index')],
+        $disputes > 0 => [__('Passports listed by two offices'), __('Decide which office each person travels with: :count.', ['count' => $disputes]), route('disputes.index')],
+        default => [__('Nothing waits for you'), __('Nothing to do now. You get a notice when something changes.'), null],
+    };
+@endphp
 @section('content')
-    <h1>{{ __('Welcome, :name', ['name' => auth()->user()->name]) }}</h1>
-    <p class="muted">{{ __('All centers, their numbers and what waits for you.') }}</p>
+    @include('parts.hero', ['place' => auth()->user()->role->label()])
 
     <div class="tiles">
-        @include('parts.tile', ['label' => __('Confirmed pilgrims'), 'number' => $centers->sum(fn ($c) => $c->confirmed()), 'icon' => 'people', 'note' => __('of :count places', ['count' => $centers->sum(fn ($c) => $c->places())])])
+        @include('parts.tile', ['label' => __('Confirmed pilgrims'), 'number' => $centers->sum(fn ($c) => $c->confirmed()), 'icon' => 'people', 'percent' => $centers->sum(fn ($c) => $c->confirmed()) * 100 / max(1, $centers->sum(fn ($c) => $c->places())), 'note' => __('of :count places', ['count' => $centers->sum(fn ($c) => $c->places())]), 'url' => route('flights.index')])
         @include('parts.tile', ['label' => __('Lists waiting for your approval'), 'number' => $waiting->count(), 'icon' => 'list', 'tone' => $waiting->isNotEmpty() ? 'warn' : '', 'url' => route('imports.index')])
-        @include('parts.tile', ['label' => __('Approved lists'), 'number' => $approved, 'icon' => 'lock', 'tone' => 'good', 'note' => __('of :count centers', ['count' => $centers->count()])])
+        @include('parts.tile', ['label' => __('Approved lists'), 'number' => $approved, 'icon' => 'lock', 'tone' => 'good', 'percent' => $approved * 100 / max(1, $centers->count()), 'url' => route('imports.index'), 'note' => __('of :count centers', ['count' => $centers->count()])])
         @include('parts.tile', ['label' => __('Passports listed by two offices'), 'number' => $disputes, 'icon' => 'split', 'tone' => $disputes ? 'warn' : '', 'url' => route('disputes.index')])
         @include('parts.tile', ['label' => __('Change requests'), 'number' => $requests, 'icon' => 'swap', 'tone' => $requests ? 'warn' : '', 'url' => route('change-requests.index')])
     </div>
+
+    @include('parts.arrivals-panel')
 
     <h2 class="gap">{{ __('Centers') }}</h2>
     <div class="centers">
@@ -25,14 +34,5 @@
         @endforeach
     </div>
 
-    <div class="wide-left">
-        <section>
-            <h2>{{ __('Confirmed pilgrims by arrival day') }}</h2>
-            @php($top = max(1, $arrivals->max() ?? 1))
-            <div class="columns">@foreach ($arrivals as $day => $total)<div data-tip="{{ $day }}: {{ $total }}" tabindex="0"><b>{{ $total }}</b><i style="height: {{ $total * 85 / $top }}%"></i></div>@endforeach</div>
-            <div class="column-names">@foreach ($arrivals as $day => $total)<span><bdi>{{ substr($day, 5) }}</bdi></span>@endforeach</div>
-            <p class="muted">{{ __('Month and day in Makkah time. Confirmed people are counted before their list is approved too.') }}</p>
-        </section>
-        <section><div class="head"><h2>{{ __('Approvals and finished matters') }}</h2><a href="{{ route('decisions.index') }}">{{ __('All') }}</a></div>@include('parts.feed', ['decisions' => $finished, 'withOffice' => true])</section>
-    </div>
+    <section><div class="head"><h2>{{ __('Approvals and finished matters') }}</h2><a href="{{ route('decisions.index') }}">{{ __('All') }}</a></div>@include('parts.feed', ['decisions' => $finished, 'withOffice' => true])</section>
 @endsection

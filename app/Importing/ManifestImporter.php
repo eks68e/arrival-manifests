@@ -6,12 +6,16 @@ use App\Approval\DecisionLog;
 use App\Approval\ListWorkflow;
 use App\Approval\Notifier;
 use App\Enums\DecisionAction;
-use App\Enums\ListStage;
+use App\Enums\IssueCode;
 use App\Enums\Role;
 use App\Importing\Parsers\AnatoliaParser;
 use App\Importing\Parsers\IndusParser;
+use App\Importing\Parsers\LayoutParser;
 use App\Importing\Parsers\ManifestParser;
 use App\Importing\Parsers\NusantaraParser;
+use App\Models\ChangeRequest;
+use App\Models\FileLayout;
+use App\Models\Group;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Office;
@@ -45,15 +49,17 @@ class ManifestImporter
      * A new file replaces the office's current list. Sending the current file again
      * changes nothing and returns the existing import (wasRecentlyCreated is false).
      * Work done by hand on the current list is replaced only when the person says so.
+     * An office without its own parser needs a layout: one confirmed before, or $confirmed now.
      *
      * @throws ImportFailed
      */
-    public function import(Office $office, string $contents, string $filename, ?User $by = null, bool $replaceManualWork = false): ManifestImport
+    public function import(Office $office, string $contents, string $filename, ?User $by = null, bool $replaceManualWork = false, ?FileLayout $confirmed = null): ManifestImport
     {
         $hash = hash('sha256', $contents);
         $current = $office->currentImport()->first();
 
-        if ($current?->sha256 === $hash) {
+        // The same file is read again when operations has added a group that was unknown the first time.
+        if ($current?->sha256 === $hash && ! ($current->stage->isEditable() && $this->hasNewGroups($current))) {
             return $current;
         }
 
@@ -65,7 +71,12 @@ class ManifestImporter
             }
         }
 
-        $file = self::parserFor($office)->parse($contents);
+        if ($office->groups()->doesntExist()) {
+            throw new ImportFailed(__('Operations has not added the groups of your office yet. Ask them first, because every pilgrim needs a group.'));
+        }
+
+        $layout = $confirmed ?? $this->layoutFor($office, $contents);
+        $file = self::parserFor($office, $layout)->parse($contents);
 
         if ($file->rows === []) {
             throw new ImportFailed(__('There are no pilgrims in this file.'));
@@ -75,19 +86,25 @@ class ManifestImporter
         $path = "manifests/{$office->code}/{$hash}";
         Storage::put($path, $contents);
 
-        return DB::transaction(function () use ($office, $filename, $hash, $path, $file, $rows, $by) {
+        return DB::transaction(function () use ($office, $filename, $hash, $path, $file, $rows, $by, $layout) {
             if ($current = $office->currentImport()->lockForUpdate()->first()) {
                 $this->workflow->assertEditable($current);
+                $this->closeRequests($current, $by);
             }
 
             $office->hasMany(ManifestImport::class)->update(['is_current' => false]);
 
+            if ($layout && ! $layout->exists) {
+                $layout->fill(['office_id' => $office->id, 'confirmed_by' => $by?->id, 'created_at' => now()])->save();
+                $this->log->record(DecisionAction::ColumnsConfirmed, $by, details: array_map(fn ($field, $title) => ['field' => $field, 'old' => null, 'new' => $title], array_keys($layout->columns), $layout->columns), officeId: $office->id);
+            }
+
             $import = ManifestImport::create([
                 'office_id' => $office->id,
+                'file_layout_id' => $layout?->id,
                 'filename' => $filename,
                 'sha256' => $hash,
                 'stored_path' => $path,
-                'stage' => ListStage::WithOffice,
                 'declared_total' => $file->declaredTotal,
                 'skipped_lines' => $file->skipped,
             ]);
@@ -101,26 +118,62 @@ class ManifestImporter
         });
     }
 
-    public static function parserFor(Office $office): ManifestParser
+    /** The first three offices have their own parser. Every other office is read by its confirmed layout. */
+    public static function parserFor(Office $office, ?FileLayout $layout): ManifestParser
     {
-        $parser = self::PARSERS[$office->code] ?? throw new ImportFailed(__('No file layout is set up for :office.', ['office' => __($office->name)]));
+        if ($parser = self::PARSERS[$office->code] ?? null) {
+            return new $parser;
+        }
 
-        return new $parser;
+        return $layout ? new LayoutParser($layout) : throw new ColumnsUnknown(__('Nobody has confirmed the columns of this file yet. Upload it on the site first.'));
     }
 
+    /** The confirmed layout with exactly the titles of this file. Null when nobody confirmed one. */
+    private function layoutFor(Office $office, string $contents): ?FileLayout
+    {
+        return isset(self::PARSERS[$office->code]) ? null : FileLayout::where('office_id', $office->id)->latest('id')->get()
+            ->first(fn (FileLayout $layout) => (new LayoutParser($layout))->recognises($contents));
+    }
+
+    /** True when somebody waits for a group that operations has added since. */
+    private function hasNewGroups(ManifestImport $list): bool
+    {
+        $unknown = RecordIssue::where('code', IssueCode::UnknownGroup)->whereIn('import_record_id', $list->records()->select('id'))->get()->pluck('params.group');
+
+        return Group::where('office_id', $list->office_id)->whereIn('code', $unknown->filter()->unique())->exists();
+    }
+
+    /** True when people already corrected or removed records, which a new file would replace. */
     public function hasManualWork(ManifestImport $list): bool
     {
-        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists();
+        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists()
+            || $list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->exists();
     }
 
-    /** The row as it arrived, with the cleaner for its file. @return array{RowCleaner, ParsedRow} */
+    /** A request about a row of the old file can no longer be carried out, so it may not keep waiting for the supervisor. */
+    private function closeRequests(ManifestImport $list, ?User $by): void
+    {
+        $reason = 'A new file replaced the list this request was about.';
+
+        foreach ($list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->with('record')->get() as $request) {
+            $request->forceFill(['status' => ChangeRequest::DECLINED, 'answered_by' => $by?->id, 'answer_reason' => $reason, 'answered_at' => now()])->save();
+            $this->log->record(DecisionAction::ChangeDeclined, $by, $reason, $list, $request->record);
+        }
+    }
+
+    /**
+     * The row as it arrived, with the cleaner for its file.
+     *
+     * @return array{RowCleaner, ParsedRow}
+     */
     public function sourceOf(ImportRecord $record): array
     {
-        $file = self::parserFor($record->office)->parse(Storage::get($record->import->stored_path));
+        $file = self::parserFor($record->office, $record->import->layout)->parse(Storage::get($record->import->stored_path));
 
         return [$this->cleanerFor($record->office, $file), $file->rows[$record->position - 1]];
     }
 
+    /** Clean a single row with the same rules as a whole file, for a correction by hand. */
     public function cleanOne(RowCleaner $cleaner, ParsedRow $source): CleanRow
     {
         $row = $cleaner->clean($source);
@@ -138,6 +191,7 @@ class ManifestImporter
         return $rows;
     }
 
+    /** A cleaner that knows the groups of the office and has seen every date in the file. */
     private function cleanerFor(Office $office, ParsedFile $file): RowCleaner
     {
         $dates = [];

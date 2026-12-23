@@ -37,21 +37,25 @@ class RecordCorrector
     {
         DB::transaction(function () use ($record, $input, $by, $reason) {
             $this->workflow->assertEditable($record->import()->lockForUpdate()->first());
+            $this->assertNotRefused($record);
             $changes = $this->changes($record, $input);
             $decision = $this->log->record(DecisionAction::RecordCorrected, $by, $reason, $record->import, $record, $this->details($record, $changes));
             $this->applyCorrection($record, $changes, $decision);
         });
     }
 
+    /** Take a person off the list. The row stays, with the reason. */
     public function remove(ImportRecord $record, User $by, string $reason): void
     {
         DB::transaction(function () use ($record, $by, $reason) {
             $this->workflow->assertEditable($record->import()->lockForUpdate()->first());
+            $this->assertNotRefused($record);
             $this->applyRemoval($record, $reason);
             $this->log->record(DecisionAction::RecordRemoved, $by, $reason, $record->import, $record);
         });
     }
 
+    /** Put back a person who was taken off, together with the repeats of the same row. */
     public function restore(ImportRecord $record, User $by, string $reason): void
     {
         DB::transaction(function () use ($record, $by, $reason) {
@@ -127,6 +131,7 @@ class RecordCorrector
         $this->reconciler->run($record->import);
     }
 
+    /** Used directly by the office and, after approval, by an agreed request. */
     public function applyRemoval(ImportRecord $record, string $reason): void
     {
         $this->assertCounted($record);
@@ -134,7 +139,10 @@ class RecordCorrector
         $this->reconciler->run($record->import);
     }
 
-    /** @return list<array{field: string, old: ?string, new: ?string}> */
+    /**
+     * @param  array<string, string>  $changes
+     * @return list<array{field: string, old: ?string, new: ?string}>
+     */
     public function details(ImportRecord $record, array $changes): array
     {
         $current = $this->current($record);
@@ -148,11 +156,25 @@ class RecordCorrector
         return ['group' => $record->group?->code] + $record->only(self::FIELDS);
     }
 
+    /**
+     * All values, with the flight and arrival that follow from the group.
+     *
+     * @return array<string, ?string>
+     */
     private function everything(ImportRecord $record): array
     {
         return $this->current($record) + ['flight' => $record->group?->flight_no, 'arrival' => $record->group?->arrival()];
     }
 
+    /** Data entry does not overrule a refusal alone. ChangeRequests holds the way through the supervisor. */
+    private function assertNotRefused(ImportRecord $record): void
+    {
+        if ($record->refresh()->status === RecordStatus::Refused) {
+            throw new NotAllowedNow(__('This person was refused. Send a request to your supervisor to change the record.'));
+        }
+    }
+
+    /** A repeat or a removed row does not count, so changing it would have no effect. */
     private function assertCounted(ImportRecord $record): void
     {
         if ($record->status === RecordStatus::Duplicate) {
@@ -169,7 +191,11 @@ class RecordCorrector
         return $record->duplicates()->get()->prepend($record);
     }
 
-    /** Cleans the record again: the corrected values first, then what we already had, then what arrived. */
+    /**
+     * Cleans the record again: the corrected values first, then what we already had, then what arrived.
+     *
+     * @param  array<string, string>  $changes
+     */
     private function clean(ImportRecord $record, array $changes): CleanRow
     {
         [$cleaner, $source] = $this->importer->sourceOf($record);
@@ -191,7 +217,11 @@ class RecordCorrector
         return $this->importer->cleanOne($cleaner, new ParsedRow($source->ref, $source->raw, $fields, $passports));
     }
 
-    /** A person may not replace one problem with another. An expired passport is allowed: it is a fact, and the record is refused. */
+    /**
+     * A person may not replace one problem with another. An expired passport is allowed: it is a fact, and the record is refused.
+     *
+     * @param  array<string, string>  $changes
+     */
     private function rejectBadValues(CleanRow $clean, array $changes): void
     {
         foreach ($clean->issues as $issue) {
@@ -207,6 +237,7 @@ class RecordCorrector
         }
     }
 
+    /** Replace the problems found in the row itself. Those found by comparing rows belong to ListReconciler. */
     private function saveIssues(ImportRecord $record, CleanRow $clean): void
     {
         $record->issues()->where('scope', RecordIssue::RECORD)->delete();

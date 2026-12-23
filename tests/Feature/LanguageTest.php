@@ -22,13 +22,13 @@ class LanguageTest extends TestCase
     public function test_a_person_can_switch_language_and_it_is_remembered(): void
     {
         $this->actingAs($this->user('operations'));
-        $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Dashboard');
+        $this->get('/')->assertSee('dir="ltr"', false)->assertSee('Home');
 
         $this->from('/')->post(route('language', 'ar'))->assertRedirect('/');
-        $this->get('/')->assertSee('dir="rtl"', false)->assertSee('لوحة المعلومات')->assertDontSee('Dashboard');
+        $this->get('/')->assertSee('dir="rtl"', false)->assertSee('الصفحة الرئيسية')->assertDontSee('Home');
 
         $this->from('/')->post(route('language', 'en'));
-        $this->get('/')->assertSee('Dashboard');
+        $this->get('/')->assertSee('Home');
         $this->post('/language/fr')->assertNotFound();
     }
 

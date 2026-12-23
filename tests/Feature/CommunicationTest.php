@@ -53,7 +53,7 @@ class CommunicationTest extends TestCase
         $list = $this->import('IHS');
         $people = $list->records()->where('status', RecordStatus::Accepted)->limit(3)->get();
         $list->openProblems()->update(['removed_reason' => 'Test', 'status' => RecordStatus::Removed]);
-        $list->update(['stage' => ListStage::Approved]);
+        $list->forceFill(['stage' => ListStage::Approved])->save();
         Notice::query()->delete();
         $ask = function (int $index) use ($people) {
             $this->actingAs($this->user('ihs-entry'))->post(route('records.request-removal', $people[$index]), ['reason' => 'Ill'])->assertSessionHasNoErrors();

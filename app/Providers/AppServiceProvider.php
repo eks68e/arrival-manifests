@@ -5,7 +5,11 @@ namespace App\Providers;
 use App\Enums\Role;
 use App\Models\User;
 use App\Support\Navigation;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -14,7 +18,27 @@ class AppServiceProvider extends ServiceProvider
     /** Permissions that are not about one list or record. The others are in app/Policies. */
     public function boot(): void
     {
+        // A value we forgot to allow must fail loudly, never disappear. This also holds in production.
+        Model::preventSilentlyDiscardingAttributes();
+        // While developing, stop on repeated queries and misspelt fields.
+        Model::preventLazyLoading(! $this->app->isProduction());
+        Model::preventAccessingMissingAttributes(! $this->app->isProduction());
+
+        // Reading a file is heavy work, so one person can upload ten times a minute.
+        RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)->by($request->user()->id)
+            ->response(fn (Request $request, array $headers) => back()->withErrors([
+                'file' => __('Too many attempts. Try again in :seconds seconds.', ['seconds' => $headers['Retry-After']]),
+            ])));
+
+        // Anyone on the internet can send this form, so one address gets five tries in ten minutes.
+        RateLimiter::for('password-requests', fn (Request $request) => Limit::perMinutes(10, 5)->by((string) $request->ip())
+            ->response(fn (Request $request, array $headers) => back()->withInput()->withErrors([
+                'name' => __('Too many attempts. Try again in :seconds seconds.', ['seconds' => $headers['Retry-After']]),
+            ])));
+
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::Administrator));
+        Gate::define('manage-offices', fn (User $user) => $user->hasRole(Role::Administrator));
+        Gate::define('manage-groups', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('view-centers', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('settle-disputes', fn (User $user) => $user->hasRole(Role::Reviewer));
 

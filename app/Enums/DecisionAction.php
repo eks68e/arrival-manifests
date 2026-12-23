@@ -21,8 +21,14 @@ enum DecisionAction: string
     case UserCreated = 'user_created';
     case UserChanged = 'user_changed';
     case PasswordChanged = 'password_changed';
+    case PasswordRequestDeclined = 'password_request_declined';
 
-    public const ABOUT_USERS = [self::UserCreated, self::UserChanged, self::PasswordChanged];
+    case OfficeCreated = 'office_created';
+    case GroupsAdded = 'groups_added';
+    case ColumnsConfirmed = 'columns_confirmed';
+
+    /** What administrators do and see. */
+    public const ABOUT_USERS = [self::OfficeCreated, self::UserCreated, self::UserChanged, self::PasswordChanged, self::PasswordRequestDeclined];
 
     public function label(): string
     {
@@ -36,14 +42,18 @@ enum DecisionAction: string
             self::ListReturnedBySupervisor => __('Supervisor returned the list'),
             self::ListReturnedByOperations => __('Operations returned the list'),
             self::ListApproved => __('Approved the list'),
-            self::ChangeRequested => __('Asked for a change after approval'),
+            self::ChangeRequested => __('Asked for a change'),
             self::ChangeForwarded => __('Passed a change request to operations'),
-            self::ChangeAgreed => __('Agreed to a change after approval'),
-            self::ChangeDeclined => __('Declined a change after approval'),
+            self::ChangeAgreed => __('Agreed to a change'),
+            self::ChangeDeclined => __('Declined a change'),
             self::DisputeSettled => __('Settled a passport listed by two offices'),
             self::UserCreated => __('Created a user'),
             self::UserChanged => __('Changed a user'),
             self::PasswordChanged => __('Changed their own password'),
+            self::OfficeCreated => __('Added an office'),
+            self::GroupsAdded => __('Added groups'),
+            self::ColumnsConfirmed => __('Confirmed the columns of a file'),
+            self::PasswordRequestDeclined => __('Declined a password request'),
         };
     }
 }

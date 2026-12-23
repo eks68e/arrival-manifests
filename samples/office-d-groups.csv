@@ -1,0 +1,6 @@
+group_code,office_code,office_name,capacity,flight_no,arrival_makkah_time,airport
+MHO-G1,MHO,Melati Hajj Office,45,MH156,2027-04-26 09:40,JED
+MHO-G2,MHO,Melati Hajj Office,45,MH158,2027-04-27 22:15,MED
+MHO-G3,MHO,Melati Hajj Office,50,SV831,2027-04-29 05:30,JED
+MHO-G4,MHO,Melati Hajj Office,50,MH160,2027-05-02 00:20,JED
+MHO-G5,MHO,Melati Hajj Office,20,SV835,2027-05-03 17:05,MED

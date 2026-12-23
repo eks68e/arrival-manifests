@@ -9,7 +9,9 @@ use App\Enums\Role;
 use App\Models\Decision;
 use App\Models\ManifestImport;
 use App\Models\Office;
+use App\Models\PasswordRequest;
 use App\Models\User;
+use App\Reports\ArrivalsReport;
 use App\Reports\OfficeSummary;
 use App\Support\Navigation;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ class DashboardController extends Controller
     /** What is finished: approvals, answered requests and settled passports. */
     private const FINISHED = [DecisionAction::ListApproved, DecisionAction::ChangeAgreed, DecisionAction::ChangeDeclined, DecisionAction::DisputeSettled];
 
+    /** Each role has its own first page: what waits for this person comes first. */
     public function index(Request $request, DisputeDesk $disputes): View
     {
         $user = $request->user();
@@ -48,15 +51,18 @@ class DashboardController extends Controller
         ]);
     }
 
+    /** For data entry and supervisors: the state of their own list. */
     private function office(User $user): View
     {
         return view('dashboard.office', [
             'summary' => new OfficeSummary($user->office),
+            'arrivals' => new ArrivalsReport($user),
             'latest' => Decision::visibleTo($user)->with('record')->latest('id')->limit(8)->get(),
             'requests' => Navigation::requestsWaitingFor($user),
         ]);
     }
 
+    /** For operations: all centers next to each other. */
     private function operations(User $user, DisputeDesk $disputes): View
     {
         $centers = Office::orderBy('number')->get()->map(fn (Office $office) => new OfficeSummary($office));
@@ -67,17 +73,19 @@ class DashboardController extends Controller
             'approved' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::Approved)->count(),
             'disputes' => $disputes->open()->count(),
             'requests' => Navigation::requestsWaitingFor($user),
-            'arrivals' => $centers->flatMap->groups->groupBy(fn ($group) => $group->arrivalDate())->map(fn ($groups) => $groups->sum('confirmed'))->sortKeys(),
+            'arrivals' => new ArrivalsReport($user),
             'finished' => Decision::visibleTo($user)->with(['record', 'office'])->whereNotNull('office_id')->whereIn('action', self::FINISHED)->latest('id')->limit(8)->get(),
         ]);
     }
 
+    /** For administrators: accounts only, no pilgrims. */
     private function administrator(User $user): View
     {
         return view('dashboard.administrator', [
             'users' => User::with('office')->get(),
+            'passwordRequests' => PasswordRequest::where('status', PasswordRequest::OPEN)->count(),
             'offices' => Office::orderBy('number')->get(),
-            'latest' => Decision::visibleTo($user)->latest('id')->limit(8)->get(),
+            'latest' => Decision::visibleTo($user)->with('record')->latest('id')->limit(8)->get(),
         ]);
     }
 }
