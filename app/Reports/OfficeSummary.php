@@ -83,7 +83,7 @@ class OfficeSummary
     private function groups(): Collection
     {
         $confirmed = Pilgrim::where('is_active', true)->where('office_id', $this->office->id)->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
-        $waiting = $this->list ? $this->list->openProblems()->toBase()->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id') : collect();
+        $waiting = $this->list ? $this->list->openProblems()->toBase()->whereNotNull('group_id')->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id') : collect();
 
         return $this->office->groups()->orderBy('arrives_at_makkah')->get()->each(function ($group) use ($confirmed, $waiting) {
             $group->confirmed = (int) ($confirmed[$group->id] ?? 0);

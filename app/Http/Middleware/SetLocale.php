@@ -13,7 +13,7 @@ class SetLocale
     /** Use the language the person chose, otherwise the one their browser prefers. */
     public function handle(Request $request, Closure $next): Response
     {
-        $chosen = $request->session()->get('locale');
+        $chosen = $request->session()->get('locale') ?? '';
 
         app()->setLocale(isset(self::LOCALES[$chosen]) ? $chosen : $request->getPreferredLanguage(array_keys(self::LOCALES)));
 

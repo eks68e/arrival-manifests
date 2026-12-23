@@ -59,3 +59,22 @@ The site is in English and Arabic (right to left). It starts in the browser's la
 ## Audit log
 
 `/audit` shows every record with each value before and after, its state and the reason for every change. The link on that page downloads the same log as an Excel file. A test fails if any value changes without a recorded reason.
+
+## Performance test
+
+`tests/Performance/load.js` is a [k6](https://k6.io) test: people of all roles open pages at the same time while an office uploads files. Run it only against a copy of the database.
+
+```sh
+k6 run -e BASE_URL=http://localhost:8060 -e PASSWORD=<demo password> tests/Performance/load.js
+```
+
+Measured on one 8-core Windows laptop, Apache with PHP 8.6, the three real files, `config:cache` and `route:cache` on:
+
+| 95% of requests finish within | Default SQLite settings | Now |
+|---|---|---|
+| 20 people at once | 1.55 s, 2.1% errors | 0.27 s, no errors |
+| 60 people at once | 14.48 s, 1.0% errors | 0.88 s, no errors |
+
+The cause was "database is locked": every page saves its session, and SQLite blocked readers during a write. `config/database.php` now uses WAL, waits up to 5 seconds for a lock and starts transactions as writers. `php artisan serve` handles one request at a time, so do not measure with it.
+
+With WAL, the newest data can be in `database.sqlite-wal`. Copy it together with `database.sqlite`, or stop the site first.
