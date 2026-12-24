@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['office_id', 'import_record_id', 'group_id', 'kind', 'changes', 'reason', 'status', 'requested_by'])]
+#[Fillable(['office_id', 'import_record_id', 'group_id', 'kind', 'changes', 'reason', 'status', 'requested_by', 'document_path', 'document_name'])]
 class ChangeRequest extends Model
 {
     use BelongsToOffice;
@@ -58,13 +58,14 @@ class ChangeRequest extends Model
     }
 
     /**
-     * Requests that change the list itself. One for more places stays valid when the office sends a new file.
+     * Requests that change the list itself. One for more places, or about a pilgrim of two offices, stays valid when
+     * the office sends a new file, and does not hold the list back.
      *
      * @param  Builder<ChangeRequest>  $query
      */
     public function scopeAboutTheList(Builder $query): void
     {
-        $query->where('kind', '!=', ChangeKind::Places);
+        $query->whereNotIn('kind', [ChangeKind::Places, ChangeKind::Claim]);
     }
 
     /**
@@ -97,10 +98,10 @@ class ChangeRequest extends Model
         return $this->belongsTo(User::class, 'answered_by');
     }
 
-    /** Places belong to operations, and so does an approved list. A refused person on an open list is settled in the office. */
+    /** Places and pilgrims of two offices belong to operations, and so does an approved list. A refused person on an open list is settled in the office. */
     public function needsOperations(): bool
     {
-        return $this->kind === ChangeKind::Places || $this->import->stage === ListStage::Approved;
+        return in_array($this->kind, [ChangeKind::Places, ChangeKind::Claim], true) || $this->import->stage === ListStage::Approved;
     }
 
     /** Who has to act now, in the language of the reader. */

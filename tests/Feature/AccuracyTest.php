@@ -131,12 +131,12 @@ class AccuracyTest extends TestCase
         $people = fn (int $count) => array_map(fn ($i) => ['Group' => 'T4', 'Name' => 'Person '.chr(64 + $i).'a', 'Passport No' => 'A3111200'.$i], range(1, $count));
 
         $this->assertSame(['accepted'], $this->importRows($people(8))->pluck('status.value')->unique()->all());
-        $this->assertSame(['waiting'], $this->importRows($people(9))->pluck('status.value')->unique()->all());
+        $this->assertSame([...array_fill(0, 8, 'accepted'), 'waiting'], $this->importRows($people(9))->pluck('status.value')->all()); // the last in the file
     }
 
-    public function test_a_passport_must_be_valid_on_the_day_of_arrival(): void
+    public function test_a_passport_must_be_valid_for_six_months_after_arrival(): void
     {
-        $records = $this->importRows([['Expiry Date' => '26/04/2027'], ['Name' => 'Chik Daud', 'Passport No' => 'A31118888', 'Expiry Date' => '25/04/2027']]);
+        $records = $this->importRows([['Expiry Date' => '26/10/2027'], ['Name' => 'Chik Daud', 'Passport No' => 'A31118888', 'Expiry Date' => '25/10/2027']]);
 
         $this->assertSame(['accepted', 'refused'], $records->pluck('status.value')->all());
     }

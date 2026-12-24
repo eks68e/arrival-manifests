@@ -33,7 +33,7 @@ enum IssueCode: string
             self::PassportFormat => __('Passport number looks wrong'),
             self::SeveralPassports => __('More than one valid passport'),
             self::MissingExpiry => __('Passport expiry date is missing'),
-            self::PassportExpired => __('Passport expires before arrival'),
+            self::PassportExpired => __('Passport expires less than six months after arrival'),
             self::MissingName => __('Name is missing or not a name'),
             self::MissingSex => __('Sex is missing or unknown'),
             self::MissingBirthDate => __('Birth date is missing'),
@@ -76,9 +76,10 @@ enum IssueCode: string
     public function whoSettles(): string
     {
         return match ($this) {
-            self::TwoOffices, self::OtherOfficeChosen => __('Operations'),
+            self::TwoOffices => __('Each office sends its request, operations decides'),
+            self::OtherOfficeChosen => __('Operations'),
             self::PassportExpired => __('Data entry asks, the supervisor answers'),
-            self::GroupOverCapacity => __('Office proposes, operations confirms'),
+            self::GroupOverCapacity => __('Data entry asks for places, the supervisor passes it on, operations agrees'),
             default => __('Office'),
         };
     }

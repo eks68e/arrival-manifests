@@ -10,7 +10,9 @@ use App\Models\ManifestImport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChangeRequestController extends Controller
 {
@@ -27,6 +29,14 @@ class ChangeRequestController extends Controller
                 ->with(['office', 'import', 'record.group', 'record.issues', 'group', 'requester', 'forwarder', 'answerer'])
                 ->orderByRaw("status in ('open', 'with_supervisor') desc")->latest('id')->paginate(20),
         ]);
+    }
+
+    /** The document an office sent as proof. Always a download, so nothing in it runs in the browser. */
+    public function document(ChangeRequest $changeRequest): StreamedResponse
+    {
+        Gate::authorize('readDocument', $changeRequest);
+
+        return Storage::download($changeRequest->document_path, $changeRequest->document_name, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     /** The supervisor passes a request on to operations. */

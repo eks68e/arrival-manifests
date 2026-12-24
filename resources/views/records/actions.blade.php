@@ -25,10 +25,12 @@
     @elseif ($record->status === RecordStatus::Removed && ! $record->duplicate_of_id)
         <section><h2>{{ __('Put this person back on the list') }}</h2>@include('parts.action', ['action' => route('records.restore', $record), 'button' => __('Put back')])</section>
     @endif
+@elseif ($list->is_current && $counted && $list->stage === ListStage::Approved && $record->group?->changesAreClosed())
+    <section><h2>{{ __('Ask for a change') }}</h2><p class="notice bad">{{ __('Changes for this flight are closed since :time (Makkah time), :hours hours before it arrives.', ['time' => $record->group->closingTime(), 'hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}</p></section>
 @elseif ($list->is_current && $counted && ($list->stage === ListStage::Approved || $list->stage->isEditable()) && auth()->user()->can('requestChange', $record))
     <section>
         <h2>{{ __('Ask for a change') }}</h2>
-        <p class="muted">{{ $list->stage->isEditable() ? __('This person was refused, so the record is closed for direct correction. Send the right values to your supervisor. The supervisor agrees or declines, and the answer comes back to you.') : __('This list is approved and locked. Your supervisor passes the request to operations, and nothing changes until operations agrees.') }}</p>
+        <p class="muted">{{ $list->stage->isEditable() ? __('This person was refused, so the record is closed for direct correction. Send the right values to your supervisor. The supervisor agrees or declines, and the answer comes back to you.') : __('This list is approved and locked. Your supervisor passes the request to operations, and nothing changes until operations agrees.') }}@if ($list->stage === ListStage::Approved && $record->group) {{ __('Possible until :time (Makkah time), :hours hours before the flight arrives.', ['time' => $record->group->closingTime(), 'hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}@endif</p>
         <details @if ($list->stage->isEditable()) open @endif><summary>{{ __('Correct this record') }}</summary>
             <form class="stack" method="post" action="{{ route('records.request-correction', $record) }}">
                 @csrf

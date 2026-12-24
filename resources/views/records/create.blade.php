@@ -9,6 +9,8 @@
             <p>{{ __('Upload the list of your office first.') }}</p><a class="button" href="{{ route('imports.index') }}">{{ __('Office lists') }}</a>
         @elseif (! $approved && ! $list->stage->isEditable())
             <p>{{ __('This list cannot be changed now. Its stage is: :stage.', ['stage' => $list->stage->label()]) }}</p>
+        @elseif ($closed)
+            <p class="notice bad">{{ __('Changes for this flight are closed since :time (Makkah time), :hours hours before it arrives.', ['time' => $group->closingTime(), 'hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}</p>
         @elseif (! $hasPlace)
             <p>{{ __('Flight :flight is full. Ask for more places first.', ['flight' => $group->flight_no]) }}</p><a class="button" href="{{ route('flights.show', $group) }}#places">{{ __('Ask for more places') }}</a>
         @else

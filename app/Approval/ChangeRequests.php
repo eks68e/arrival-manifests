@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\DB;
  * A person the system refused, on a list that is not approved yet, takes two: data entry asks and the supervisor
  * answers. More places in a group always take three people, because groups belong to operations. Either way the
  * answer goes back to data entry.
+ *
+ * An approved list can be changed until 24 hours before the flight. After that nobody can ask, pass on or agree.
+ * PilgrimClaims writes the requests about a pilgrim of two offices, and DisputeDesk answers them.
  */
 class ChangeRequests
 {
@@ -70,6 +73,7 @@ class ChangeRequests
             $group = Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
             $list = $group->office->currentImport()->first() ?? throw new NotAllowedNow(__('Upload the list of your office first.'));
             $this->assertMorePlaces($group, $places);
+            $this->assertInTime($list, [$group]);
 
             if (ChangeRequest::where('group_id', $group->id)->where('kind', ChangeKind::Places)->whereIn('status', ChangeRequest::UNANSWERED)->exists()) {
                 throw new NotAllowedNow(__('A request about this is already waiting for an answer.'));
@@ -96,6 +100,7 @@ class ChangeRequests
         return DB::transaction(function () use ($group, $input, $by, $reason) {
             $list = $this->adder->listOf($group);
             $this->assertApproved($list);
+            $this->assertInTime($list, [$group]);
             $values = array_intersect_key($this->adder->check($list, $group, $input)->values, array_flip(PersonAdder::FIELDS));
 
             if ($list->changeRequests()->where('kind', ChangeKind::Add)->whereIn('status', ChangeRequest::UNANSWERED)->where('changes->passport_no', $values['passport_no'])->exists()) {
@@ -123,8 +128,9 @@ class ChangeRequests
             $this->notify->tell($this->notify->everyone(Role::Reviewer), match ($request->kind) {
                 ChangeKind::Places => ':by (:office) asks for more places on flight :flight.',
                 ChangeKind::Add => ':by (:office) asks to add a pilgrim to flight :flight.',
+                ChangeKind::Claim => ':by (:office) asks to keep a pilgrim that another office also lists.',
                 default => ':by (:office) asks for a change to an approved list.',
-            }, ['by' => $by->username, 'office' => $request->office->name, 'flight' => $request->group?->flight_no], $this->url(), $reason);
+            }, ['by' => $by->username, 'office' => $request->office->name, 'flight' => $request->group?->flight_no], $request->kind === ChangeKind::Claim ? route('disputes.index', absolute: false) : $this->url(), $reason);
             $this->notify->tell(collect([$request->requester]), ':by passed your change request to operations.', ['by' => $by->username], $this->url(), $reason);
         });
     }
@@ -137,6 +143,10 @@ class ChangeRequests
 
             if ($request->kind === ChangeKind::Places) {
                 throw new NotAllowedNow(__('Only operations can add places. Pass the request on.'));
+            }
+
+            if ($request->kind === ChangeKind::Claim) {
+                throw new NotAllowedNow(__('Only operations can decide about a pilgrim of two offices. Pass the request on.'));
             }
 
             if (! $list->is_current || ! $list->stage->isInOffice()) {
@@ -162,6 +172,8 @@ class ChangeRequests
     /** Operations agrees, and the change is made in the same transaction: both are saved or neither is. */
     public function agree(ChangeRequest $request, User $by, string $reason): void
     {
+        $this->assertNotAClaim($request);
+
         DB::transaction(function () use ($request, $by, $reason) {
             $this->answer($request, ChangeRequest::OPEN, ChangeRequest::AGREED, $by, $reason);
             $this->assertStillPossible($request);
@@ -176,6 +188,8 @@ class ChangeRequests
     /** Operations says no. The approved list stays as it is. */
     public function decline(ChangeRequest $request, User $by, string $reason): void
     {
+        $this->assertNotAClaim($request);
+
         DB::transaction(function () use ($request, $by, $reason) {
             $this->answer($request, ChangeRequest::OPEN, ChangeRequest::DECLINED, $by, $reason);
             $this->log->record(DecisionAction::ChangeDeclined, $by, $reason, $request->import, $request->record);
@@ -202,6 +216,7 @@ class ChangeRequests
             ChangeKind::Remove => $this->corrector->applyRemoval($record, $request->reason),
             ChangeKind::Reopen => $this->reopen($request, $by),
             ChangeKind::Places => $this->addPlaces($request),
+            ChangeKind::Claim => $this->assertNotAClaim($request),
         };
     }
 
@@ -221,6 +236,7 @@ class ChangeRequests
                 ['field' => 'group', 'old' => null, 'new' => $request->group->code],
                 ['field' => 'capacity', 'old' => (string) $request->group->capacity, 'new' => (string) $request->changes['capacity']],
             ],
+            $request->kind === ChangeKind::Claim => [],
             $request->record && $request->changes => $this->corrector->details($request->record, $request->changes),
             default => [],
         };
@@ -239,6 +255,7 @@ class ChangeRequests
 
             if (! $isRefused) {
                 $this->assertApproved($list);
+                $this->assertInTime($list, $this->groupsOf($kind, $list, $record, $changes ?? []));
             }
 
             if ($list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->where('import_record_id', $record?->id)->when(! $record, fn ($query) => $query->where('kind', $kind))->exists()) {
@@ -263,7 +280,49 @@ class ChangeRequests
     /** Things may have changed since the request was made. */
     private function assertStillPossible(ChangeRequest $request): void
     {
+        if ($request->kind === ChangeKind::Claim) {
+            return; // DisputeWatch closes these when there is nothing left to decide.
+        }
+
         $request->kind === ChangeKind::Places ? $this->assertMorePlaces($request->group, (int) $request->changes['capacity']) : $this->assertApproved($request->import);
+        $this->assertInTime($request->kind === ChangeKind::Places ? $request->office->currentImport : $request->import, $request->group ? [$request->group] : $this->groupsOf($request->kind, $request->import, $request->record, $request->changes ?? []));
+    }
+
+    /**
+     * The flights a change touches: the one of the person and the one they move to, or every flight of the list.
+     *
+     * @param  array<string, ?string>  $changes
+     * @return list<Group>
+     */
+    private function groupsOf(ChangeKind $kind, ManifestImport $list, ?ImportRecord $record, array $changes): array
+    {
+        if ($kind === ChangeKind::Reopen) {
+            return $list->flights()->all();
+        }
+
+        return array_values(array_filter([$record?->group, isset($changes['group']) ? Group::where('office_id', $list->office_id)->firstWhere('code', $changes['group']) : null]));
+    }
+
+    /**
+     * Airport, buses and rooms are prepared from an approved list, so it stands still in the last 24 hours.
+     *
+     * @param  list<Group>  $groups
+     */
+    private function assertInTime(?ManifestImport $list, array $groups): void
+    {
+        foreach ($list?->stage === ListStage::Approved ? $groups : [] as $group) {
+            if ($group->changesAreClosed()) {
+                throw new NotAllowedNow(__('Changes for flight :flight closed at :time (Makkah time), :hours hours before it arrives.', ['flight' => $group->flight_no, 'time' => $group->closingTime(), 'hours' => Group::CHANGES_CLOSE_HOURS]));
+            }
+        }
+    }
+
+    /** Operations decides about both offices at once, not about one request. */
+    private function assertNotAClaim(ChangeRequest $request): void
+    {
+        if ($request->kind === ChangeKind::Claim) {
+            throw new NotAllowedNow(__('Decide about this pilgrim on the page "Between offices", where both sides are shown.'));
+        }
     }
 
     /** Taking places away could leave confirmed people without one, so a request can only add. */

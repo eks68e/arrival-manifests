@@ -117,7 +117,7 @@ class AddPersonTest extends TestCase
         $this->assertSame([$group->capacity, $full], [$full, $confirmed()]);
         $this->get(route('flights.people.create', $group))->assertOk()->assertDontSee('name="passport_no"', false)->assertSee('#places', false);
 
-        // Nobody is confirmed in NHO-G2, but its 45 places are not enough for the 48 who wait for one.
+        // NHO-G2 has 45 places, and three people already wait for one.
         $this->add(['passport_no' => 'C7654322', 'name' => 'Dewi Lestari'], 'NHO-G2')->assertSessionHasErrors('action');
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Importing;
 
+use App\Approval\DisputeWatch;
 use App\Approval\NotAllowedNow;
 use App\Enums\IssueCode;
 use App\Enums\ListStage;
@@ -29,6 +30,11 @@ class ListReconciler
     /** @var array<int, int> repeated record id => the record we kept */
     private array $duplicateOf = [];
 
+    /** @var Collection<int, ImportRecord> every row of a passport that two offices list, also the locked ones */
+    private Collection $disputed;
+
+    public function __construct(private readonly DisputeWatch $disputes) {}
+
     /**
      * An approved list is locked: other offices' files can never change it, only operations' decisions can.
      *
@@ -50,7 +56,7 @@ class ListReconciler
         $this->compareBetweenOffices($counted);
 
         $statuses = $records->mapWithKeys(fn (ImportRecord $record) => [$record->id => $this->status($record)])->all();
-        $statuses = $this->holdOverfullGroups($records, $statuses);
+        $statuses = $this->fillGroupsInFileOrder($records, $statuses);
 
         foreach ($records as $record) {
             if ($statuses[$record->id] === RecordStatus::Waiting && $record->import->stage === ListStage::Approved) {
@@ -60,6 +66,7 @@ class ListReconciler
 
         $this->saveIssues($records);
         $this->saveStatuses($records, $statuses, $cause);
+        $this->disputes->update($this->disputed);
 
         return $this->syncPilgrims($records, $cause);
     }
@@ -138,9 +145,9 @@ class ListReconciler
         $active = Pilgrim::where('is_active', true)->pluck('office_id', 'passport_no');
         $locked = fn (ImportRecord $r) => $r->import->stage === ListStage::Approved && $active->get($r->passport_no) === $r->office_id;
 
-        $open->groupBy('passport_no')
-            ->filter(fn (Collection $rows) => $rows->pluck('office_id')->unique()->count() > 1)
-            ->each(fn (Collection $rows) => $this->flag($rows->reject($locked), IssueCode::TwoOffices, 'Another office has also listed this passport. Operations will decide which office the pilgrim travels with.'));
+        $shared = $open->countBy(fn (ImportRecord $r) => "{$r->passport_no}|{$r->office_id}")->keys()->countBy(fn (string $key) => strstr($key, '|', true))->filter(fn (int $offices) => $offices > 1);
+        $this->disputed = $open->filter(fn (ImportRecord $r) => $shared->has($r->passport_no))->values();
+        $this->flag($this->disputed->reject($locked), IssueCode::TwoOffices, 'Another office has also listed this passport. Check the details of this person, then send your request to operations. The person waits until operations decides.');
     }
 
     /** The one state of a record. The order matters: refused is stronger than waiting, waiting stronger than fixed. */
@@ -165,27 +172,24 @@ class ListReconciler
     }
 
     /**
-     * When more people are ready than the group can hold, nobody in it is confirmed:
-     * choosing who stays, for example by file order, would be a guess.
+     * When more people are ready than the group can hold, the first ones in the office's file get the places
+     * and the others wait. The office decides that order, and can take somebody off to give the place to the next.
      *
-     * @param  Collection<int, ImportRecord>  $records
+     * @param  Collection<int, ImportRecord>  $records  in the order of the file
      * @param  array<int, RecordStatus>  $statuses  by record id
      * @return array<int, RecordStatus>
      */
-    private function holdOverfullGroups(Collection $records, array $statuses): array
+    private function fillGroupsInFileOrder(Collection $records, array $statuses): array
     {
         $ready = $records->filter(fn (ImportRecord $r) => $statuses[$r->id]->isConfirmed())->groupBy('group_id');
 
         foreach ($ready as $people) {
             $group = $people->first()->group;
 
-            if ($people->count() <= $group->capacity) {
-                continue;
-            }
+            $tooMany = $people->slice($group->capacity);
+            $this->flag($tooMany, IssueCode::GroupOverCapacity, ':group has :capacity places and :count people are ready. The first ones in the file got the places. If this person should go first, ask the Hajj affairs office of their country, then take somebody else off.', ['group' => $group->code, 'capacity' => $group->capacity, 'count' => $people->count()]);
 
-            $this->flag($people, IssueCode::GroupOverCapacity, ':group has :capacity places, but :count people are ready to travel in it.', ['group' => $group->code, 'capacity' => $group->capacity, 'count' => $people->count()]);
-
-            foreach ($people as $person) {
+            foreach ($tooMany as $person) {
                 $statuses[$person->id] = RecordStatus::Waiting;
             }
         }

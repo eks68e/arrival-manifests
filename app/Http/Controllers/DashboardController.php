@@ -72,6 +72,7 @@ class DashboardController extends Controller
             'waiting' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::OperationsReview),
             'approved' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::Approved)->count(),
             'disputes' => $disputes->open()->count(),
+            'decidable' => $disputes->decidable(),
             'requests' => Navigation::requestsWaitingFor($user),
             'arrivals' => new ArrivalsReport($user),
             'finished' => Decision::visibleTo($user)->with(['record', 'office'])->whereNotNull('office_id')->whereIn('action', self::FINISHED)->latest('id')->limit(8)->get(),

@@ -19,6 +19,14 @@ class ChangeRequestPolicy
         return $user->hasRole(Role::Supervisor) ? Response::allow() : Response::deny();
     }
 
+    /** The proof of an office: for that office, and for operations once the supervisor has passed it on. */
+    public function readDocument(User $user, ChangeRequest $request): Response
+    {
+        $mayRead = $user->worksFor($request->office_id) || ($user->hasRole(Role::Reviewer) && $request->forwarded_at !== null);
+
+        return $mayRead && $request->document_path ? Response::allow() : Response::denyAsNotFound();
+    }
+
     /** Only operations agrees or declines at the end. */
     public function answer(User $user): bool
     {

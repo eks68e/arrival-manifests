@@ -146,14 +146,20 @@ class ApprovalTest extends TestCase
         $this->assertSame(RecordStatus::Duplicate, $repeat->fresh()->status);
     }
 
-    public function test_taking_three_people_off_frees_an_overfull_group(): void
+    public function test_the_next_in_the_file_gets_the_place_of_a_person_who_is_taken_off(): void
     {
         $list = $this->import('NHO');
         $this->actingAs($this->user('nho-entry'));
         $waiting = fn () => $list->records()->whereHas('issues', fn ($q) => $q->where('code', IssueCode::GroupOverCapacity));
-        $this->assertSame(48, $waiting()->count());
+        $refs = fn () => $waiting()->orderBy('position')->pluck('source_ref')->all();
+        $this->assertSame(['Line 102', 'Line 103', 'Line 104'], $refs());
 
-        foreach ($waiting()->limit(3)->get() as $person) {
+        // The office gives a place to somebody who waits by taking off a confirmed person.
+        $this->post(route('records.remove', $this->record('NHO', 'Line 53')), ['reason' => 'Hajj affairs office chose another person'])->assertSessionHasNoErrors();
+        $this->assertSame(['Line 103', 'Line 104'], $refs());
+        $this->assertTrue($this->record('NHO', 'Line 102')->status->isConfirmed());
+
+        foreach ($waiting()->get() as $person) {
             $this->post(route('records.remove', $person), ['reason' => 'Moved to next season']);
         }
         $this->assertSame(0, $waiting()->count());
@@ -255,6 +261,9 @@ class ApprovalTest extends TestCase
         $this->actingAs($this->user('apo-entry'))->get(route('records.show', $apo))->assertOk()->assertDontSee('Nusantara');
         $this->actingAs($this->user('operations'))->get(route('disputes.index'))->assertOk()->assertSee('Nusantara Hajj Office')->assertSee('Anatolia Pilgrims Office')->assertSee('C9672778');
 
+        $this->claim($nho, 'nho');
+        $this->claim($apo, 'apo');
+        $this->actingAs($this->user('operations'));
         $settle = fn ($winner) => $this->post(route('disputes.settle'), ['passport_no' => 'C9672778', 'office_id' => $winner->office_id, 'reason' => 'Contract is with Nusantara']);
         $settle($nho)->assertSessionHasNoErrors();
         $this->assertTrue($nho->fresh()->status->isConfirmed());
@@ -306,6 +315,13 @@ class ApprovalTest extends TestCase
         $this->assertSame(0, $list->openProblems()->count());
 
         return $list->refresh();
+    }
+
+    /** The office sends its request for a pilgrim of two offices, and the supervisor passes it on. */
+    private function claim(ImportRecord $record, string $office): void
+    {
+        $this->actingAs($this->user("{$office}-entry"))->post(route('records.claim', $record), ['reason' => 'We have the contract'])->assertSessionHasNoErrors();
+        $this->actingAs($this->user("{$office}-supervisor"))->post(route('change-requests.forward', ChangeRequest::latest('id')->first()), ['reason' => 'I checked it'])->assertSessionHasNoErrors();
     }
 
     private function step(string $user, string $step, ManifestImport $list, ?string $reason, array $more = [])

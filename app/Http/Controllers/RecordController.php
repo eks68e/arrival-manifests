@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Approval\ChangeRequests;
 use App\Approval\PersonAdder;
+use App\Approval\PilgrimClaims;
 use App\Approval\RecordCorrector;
 use App\Audit\RecordAudit;
 use App\Enums\ListStage;
@@ -21,13 +22,15 @@ use Illuminate\View\View;
 class RecordController extends Controller
 {
     /** One person: what arrived, what was changed and what can be done now. */
-    public function show(Request $request, ImportRecord $record, RecordCorrector $corrector): View
+    public function show(Request $request, ImportRecord $record, RecordCorrector $corrector, PilgrimClaims $claims): View
     {
         Gate::authorize('view', $record);
 
         return view('records.show', [
             'record' => $record->load(['import.office', 'office.groups', 'group', 'changes', 'issues', 'duplicateOf', 'duplicates', 'statusChanges']),
-            'request' => ChangeRequest::where('import_record_id', $record->id)->whereIn('status', ChangeRequest::UNANSWERED)->with('requester')->first(),
+            'claim' => $claims->waiting($record),
+            'canClaim' => $claims->isPossible($record),
+            'request' => ChangeRequest::aboutTheList()->where('import_record_id', $record->id)->whereIn('status', ChangeRequest::UNANSWERED)->with('requester')->first(),
             'current' => $corrector->current($record),
             'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('import_record_id', $record->id)->latest('id')->get(),
         ]);
@@ -43,6 +46,7 @@ class RecordController extends Controller
             'group' => $group,
             'list' => $list,
             'approved' => $list?->stage === ListStage::Approved,
+            'closed' => $list?->stage === ListStage::Approved && $group->changesAreClosed(),
             'hasPlace' => $adder->hasPlace($group),
         ]);
     }
@@ -112,6 +116,16 @@ class RecordController extends Controller
     {
         Gate::authorize('requestChange', $record);
         $requests->askToRemove($record, $request->user(), $this->reason($request));
+
+        return back()->with('message', __('Your request was sent to your supervisor.'));
+    }
+
+    /** The pilgrim is on the lists of two offices: say why the person travels with this one. */
+    public function claim(Request $request, ImportRecord $record, PilgrimClaims $claims): RedirectResponse
+    {
+        Gate::authorize('claim', $record);
+        $request->validate(['document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120']], [], ['document' => __('Document')]);
+        $claims->ask($record, $request->user(), $this->reason($request), $request->file('document'));
 
         return back()->with('message', __('Your request was sent to your supervisor.'));
     }

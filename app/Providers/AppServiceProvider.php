@@ -40,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-offices', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('manage-groups', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('view-centers', fn (User $user) => $user->hasRole(Role::Reviewer));
+        Gate::define('view-disputes', fn (User $user) => in_array($user->role, [Role::DataEntry, Role::Supervisor, Role::Reviewer], true));
         Gate::define('settle-disputes', fn (User $user) => $user->hasRole(Role::Reviewer));
 
         View::composer('layout', function ($view) {

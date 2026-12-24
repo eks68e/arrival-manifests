@@ -27,6 +27,12 @@ class ImportRecordPolicy
         return $this->own($user, $record, Role::DataEntry);
     }
 
+    /** The pilgrim is also on another office's list: data entry says why the person travels with this office. */
+    public function claim(User $user, ImportRecord $record): Response
+    {
+        return $this->own($user, $record, Role::DataEntry);
+    }
+
     /** The right role in the right office. The wrong office gives 404, the wrong role 403. */
     private function own(User $user, ImportRecord $record, Role $role): Response
     {

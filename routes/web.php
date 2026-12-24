@@ -84,6 +84,7 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
         Route::post('/restore', 'restore')->name('restore');
         Route::post('/request-correction', 'requestCorrection')->name('request-correction');
         Route::post('/request-removal', 'requestRemoval')->name('request-removal');
+        Route::post('/claim', 'claim')->middleware('throttle:uploads')->name('claim');
     });
 
     Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
@@ -93,6 +94,7 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::post('/disputes', [DisputeController::class, 'settle'])->name('disputes.settle');
 
     Route::get('/change-requests', [ChangeRequestController::class, 'index'])->name('change-requests.index');
+    Route::get('/change-requests/{changeRequest}/document', [ChangeRequestController::class, 'document'])->name('change-requests.document');
     Route::post('/change-requests/{changeRequest}/forward', [ChangeRequestController::class, 'forward'])->name('change-requests.forward');
     Route::post('/change-requests/{changeRequest}/supervisor-agree', [ChangeRequestController::class, 'agreeAsSupervisor'])->name('change-requests.supervisor-agree');
     Route::post('/change-requests/{changeRequest}/supervisor-decline', [ChangeRequestController::class, 'declineAsSupervisor'])->name('change-requests.supervisor-decline');

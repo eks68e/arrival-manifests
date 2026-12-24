@@ -15,14 +15,14 @@
 17,accepted,,"Clean, only written differently"
 18,accepted,,"Clean, only written differently"
 19,accepted,,"Clean, only written differently"
-20,waiting,group_over_capacity,23 people in a group with 20 places
-21,waiting,group_over_capacity,23 people in a group with 20 places
+20,accepted,,Among the first 20 of 23 in the group
+21,accepted,,Among the first 20 of 23 in the group
 22,accepted,,"Clean, only written differently"
-23,waiting,group_over_capacity,23 people in a group with 20 places
+23,accepted,,Among the first 20 of 23 in the group
 24,accepted,,"Clean, only written differently"
 25,accepted,,"Clean, only written differently"
 26,fixed,,Wrong flight number
-27,waiting,group_over_capacity,23 people in a group with 20 places
+27,accepted,,Among the first 20 of 23 in the group
 28,accepted,,"Clean, only written differently"
 29,waiting,unknown_nationality,Nationality is not known
 30,fixed,,Wrong arrival time
@@ -44,11 +44,11 @@
 46,accepted,,"Clean, only written differently"
 47,accepted,,"Clean, only written differently"
 48,accepted,,"Clean, only written differently"
-49,waiting,group_over_capacity,23 people in a group with 20 places
-50,waiting,group_over_capacity,23 people in a group with 20 places
+49,accepted,,Among the first 20 of 23 in the group
+50,accepted,,Among the first 20 of 23 in the group
 51,accepted,,"Clean, only written differently"
 52,waiting,impossible_birth_date,Born after arrival
-53,waiting,group_over_capacity,23 people in a group with 20 places
+53,accepted,,Among the first 20 of 23 in the group
 54,accepted,,"Clean, only written differently"
 55,accepted,,"Clean, only written differently"
 56,waiting,missing_birth_date,No birth date
@@ -68,13 +68,13 @@
 70,fixed,,Wrong arrival time
 71,accepted,,"Clean, only written differently"
 72,accepted,,"Clean, only written differently"
-73,waiting,group_over_capacity,23 people in a group with 20 places
+73,accepted,,Among the first 20 of 23 in the group
 74,fixed,,Wrong arrival time
 75,waiting,passport_shared,One passport for two people
 76,accepted,,"Clean, only written differently"
-77,waiting,group_over_capacity,23 people in a group with 20 places
+77,accepted,,Among the first 20 of 23 in the group
 78,waiting,passport_shared,One passport for two people
-79,waiting,group_over_capacity,23 people in a group with 20 places
+79,accepted,,Among the first 20 of 23 in the group
 80,waiting,passport_format,Letter O for zero without proof
 81,accepted,,"Clean, only written differently"
 82,refused,passport_expired,Passport ends before arrival
@@ -85,14 +85,14 @@
 88,accepted,,"Clean, only written differently"
 89,accepted,,"Clean, only written differently"
 90,fixed,,Wrong flight number
-91,waiting,group_over_capacity,23 people in a group with 20 places
+91,accepted,,Among the first 20 of 23 in the group
 92,accepted,,"Clean, only written differently"
 93,accepted,,"Clean, only written differently"
 94,waiting,missing_birth_date,No birth date
 95,accepted,,"Clean, only written differently"
 96,waiting,missing_sex,Sex missing or unknown
 97,accepted,,"Clean, only written differently"
-98,waiting,group_over_capacity,23 people in a group with 20 places
+98,accepted,,Among the first 20 of 23 in the group
 99,accepted,,"Clean, only written differently"
 100,waiting,passport_format,Letter O for zero without proof
 101,fixed,,Wrong arrival time
@@ -110,10 +110,10 @@
 113,waiting,unknown_nationality,Nationality is not known
 114,waiting,missing_passport,No passport number
 115,waiting,two_groups,Same person in two groups
-116,waiting,group_over_capacity,23 people in a group with 20 places
+116,accepted,,Among the first 20 of 23 in the group
 117,accepted,,"Clean, only written differently"
 118,accepted,,"Clean, only written differently"
-119,waiting,group_over_capacity,23 people in a group with 20 places
+119,accepted,,Among the first 20 of 23 in the group
 120,accepted,,"Clean, only written differently"
 121,accepted,,"Clean, only written differently"
 122,accepted,,"Clean, only written differently"
@@ -121,9 +121,9 @@
 124,accepted,,"Clean, only written differently"
 126,accepted,,"Clean, only written differently"
 127,accepted,,"Clean, only written differently"
-128,waiting,group_over_capacity,23 people in a group with 20 places
-129,waiting,group_over_capacity,23 people in a group with 20 places
-130,waiting,group_over_capacity,23 people in a group with 20 places
+128,accepted,,Among the first 20 of 23 in the group
+129,accepted,,Among the first 20 of 23 in the group
+130,accepted,,Among the first 20 of 23 in the group
 131,accepted,,"Clean, only written differently"
 132,accepted,,"Clean, only written differently"
 133,accepted,,"Clean, only written differently"
@@ -133,7 +133,7 @@
 137,fixed,,"Mobile cannot be read, and it is optional"
 138,refused,passport_expired,Passport ends before arrival
 139,waiting,passport_format,One digit missing in the passport
-140,waiting,group_over_capacity,23 people in a group with 20 places
+140,accepted,,Among the first 20 of 23 in the group
 141,accepted,,"Clean, only written differently"
 142,accepted,,"Clean, only written differently"
 143,accepted,,"Clean, only written differently"
@@ -142,7 +142,7 @@
 146,accepted,,"Clean, only written differently"
 147,accepted,,"Clean, only written differently"
 148,accepted,,"Clean, only written differently"
-149,waiting,group_over_capacity,23 people in a group with 20 places
+149,accepted,,Among the first 20 of 23 in the group
 150,waiting,missing_expiry,No passport expiry
 151,accepted,,"Clean, only written differently"
 152,accepted,,"Clean, only written differently"
@@ -163,10 +163,10 @@
 167,accepted,,"Clean, only written differently"
 168,accepted,,"Clean, only written differently"
 169,waiting,unknown_group,Group is not in the operations list
-170,waiting,group_over_capacity,23 people in a group with 20 places
+170,accepted,,Among the first 20 of 23 in the group
 171,fixed,,"Mobile cannot be read, and it is optional"
 172,accepted,,"Clean, only written differently"
-173,waiting,group_over_capacity,23 people in a group with 20 places
+173,waiting,group_over_capacity,After the first 20 of 23 in the group
 174,fixed,,Wrong arrival day
 175,accepted,,"Clean, only written differently"
 176,waiting,unclear_date,Birth date cannot be read
@@ -179,8 +179,8 @@
 183,accepted,,"Clean, only written differently"
 184,waiting,unclear_date,Birth date cannot be read
 185,fixed,,"Mobile cannot be read, and it is optional"
-186,waiting,group_over_capacity,23 people in a group with 20 places
-187,waiting,group_over_capacity,23 people in a group with 20 places
+186,waiting,group_over_capacity,After the first 20 of 23 in the group
+187,waiting,group_over_capacity,After the first 20 of 23 in the group
 188,accepted,,"Clean, only written differently"
 189,accepted,,"Clean, only written differently"
 190,waiting,unreadable_row,A separator too many in the line

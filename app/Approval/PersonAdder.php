@@ -109,7 +109,7 @@ class PersonAdder
     }
 
     /**
-     * One person too many would stop everybody in the group, because the system does not choose who stays.
+     * One person too many would only wait for a place, and an open problem stops the whole list.
      * So this counts the people who are ready, also those who already wait for a place.
      */
     public function hasPlace(Group $group): bool

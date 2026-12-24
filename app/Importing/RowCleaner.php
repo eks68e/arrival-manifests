@@ -237,7 +237,7 @@ class RowCleaner
         $row->format('mobile', $old, '+'.$number, 'Written in international format');
     }
 
-    /** The passport has to be valid on the day of arrival, not on the day of the import. */
+    /** The passport has to be valid for six months after the day of arrival. */
     private function passport(CleanRow $row, ?Group $group): void
     {
         $row->values['passport_no'] = null;
@@ -282,13 +282,23 @@ class RowCleaner
             $row->issue(IssueCode::UnclearDate, 'The passport expiry :date is more than :years years after arrival.', ['date' => $chosen['expiry']['date'], 'years' => self::LONGEST_VALIDITY]);
         }
 
-        if ($group && $chosen['expiry']['date'] < $group->arrivalDate()) {
-            $row->issue(IssueCode::PassportExpired, 'The passport expires on :expiry, before arrival on :arrival.', ['expiry' => $chosen['expiry']['date'], 'arrival' => $group->arrivalDate()]);
+        if ($group && $chosen['expiry']['date'] < $group->passportValidUntil()) {
+            $row->issue(...self::expiresTooSoon($group, $chosen['expiry']['date']));
         }
     }
 
+    /** @return array{code: IssueCode, detail: string, params: array<string, mixed>} */
+    public static function expiresTooSoon(Group $group, string $expiry): array
+    {
+        return [
+            'code' => IssueCode::PassportExpired,
+            'detail' => 'The passport expires on :expiry. It must be valid until :until or later: :months months after arrival on :arrival.',
+            'params' => ['expiry' => $expiry, 'until' => $group->passportValidUntil(), 'months' => Group::PASSPORT_MONTHS, 'arrival' => $group->arrivalDate()],
+        ];
+    }
+
     /**
-     * Several passports: use the only one valid on arrival. When more are valid, ask.
+     * Several passports: use the only one that is valid long enough. When more are valid, ask.
      *
      * @param  list<array{old: mixed, number: string, old_expiry: mixed, expiry: array{date: string, reason: string, interpreted: bool}|null}>  $passports
      * @return array{old: mixed, number: string, old_expiry: mixed, expiry: array{date: string, reason: string, interpreted: bool}|null}|null
@@ -300,7 +310,7 @@ class RowCleaner
         }
 
         $valid = $group
-            ? array_values(array_filter($passports, fn ($p) => $p['expiry'] && $p['expiry']['date'] >= $group->arrivalDate()))
+            ? array_values(array_filter($passports, fn ($p) => $p['expiry'] && $p['expiry']['date'] >= $group->passportValidUntil()))
             : $passports;
 
         if (count($valid) > 1) {
@@ -316,10 +326,10 @@ class RowCleaner
         $chosen = $valid[0] ?? $passports[0];
 
         if ($valid) {
-            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid on arrival');
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid for six months after arrival');
             $row->correct('passport_expires', implode(', ', array_column($listed, 'old_expiry')), $chosen['expiry']['date'], 'Expiry date of the passport that is used');
         } else {
-            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Several passports listed, none valid on arrival: kept the one that expires last');
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Several passports listed, none valid for six months after arrival: kept the one that expires last');
         }
 
         return $chosen;

@@ -1,6 +1,7 @@
 @php
     use App\Enums\ListStage;
     $stage = $import->stage;
+    $firstFlight = $stage === ListStage::Approved ? $import->flights()->first() : null;
 @endphp
 <section>
     <h2>{{ __('Approval') }}: {{ $stage->label() }}@if ($import->assignee && $stage === ListStage::Returned) - <bdi>{{ $import->assignee->username }}</bdi>@endif</h2>
@@ -33,9 +34,11 @@
             @endif
         @endcan
         @can('requestChange', $import)
-            @if ($stage === ListStage::Approved)
+            @if ($stage === ListStage::Approved && $firstFlight?->changesAreClosed())
+                <p class="muted">{{ __('The first flight of this list arrives in less than :hours hours, so the whole list can no longer be reopened. People on later flights can still be changed one by one.', ['hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}</p>
+            @elseif ($stage === ListStage::Approved)
                 <details><summary>{{ __('Ask to reopen the whole list') }}</summary>
-                    <p class="muted">{{ __('For large changes, such as a new file. The list then needs the whole approval again. To change one person, open the record of that person.') }}</p>
+                    <p class="muted">{{ __('For large changes, such as a new file. The list then needs the whole approval again. To change one person, open the record of that person.') }}@if ($firstFlight) {{ __('Possible until :time (Makkah time), :hours hours before the flight arrives.', ['time' => $firstFlight->closingTime(), 'hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}@endif</p>
                     @include('parts.action', ['action' => route('lists.request-reopen', $import), 'button' => __('Ask the supervisor'), 'second' => true])</details>
             @endif
         @endcan

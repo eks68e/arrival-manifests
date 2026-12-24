@@ -63,10 +63,10 @@ class RowCleanerTest extends TestCase
         $this->assertSame('G1', $row->issues[0]['params']['match']); // only a suggestion
     }
 
-    public function test_the_passport_must_be_valid_on_the_day_of_arrival(): void
+    public function test_the_passport_must_be_valid_for_six_months_after_arrival(): void
     {
-        $this->assertSame([], $this->problems($this->clean(expires: '2027-04-26')));
-        $this->assertSame(['passport_expired'], $this->problems($this->clean(expires: '2027-04-25')));
+        $this->assertSame([], $this->problems($this->clean(expires: '2027-10-26')));
+        $this->assertSame(['passport_expired'], $this->problems($this->clean(expires: '2027-10-25')));
         $this->assertSame([], $this->problems($this->clean(expires: '2042-12-31')));
         $this->assertSame(['unclear_date'], $this->problems($this->clean(expires: '2043-01-01')));
     }

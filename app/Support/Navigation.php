@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Approval\DisputeDesk;
+use App\Approval\PilgrimClaims;
+use App\Enums\ChangeKind;
 use App\Enums\ListStage;
 use App\Enums\Role;
 use App\Models\ChangeRequest;
@@ -31,6 +33,7 @@ class Navigation
             Role::DataEntry, Role::Supervisor => [
                 $item($user->hasRole(Role::DataEntry) ? __('Lists and upload') : __('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
                 $item(__('Flights'), 'flights.index', 'plane'),
+                $item(__('Pilgrims of two offices'), 'disputes.index', 'split', self::disputesWaitingFor($user)),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
             ],
             Role::Reviewer => [
@@ -38,7 +41,7 @@ class Navigation
                 $item(__('Flights'), 'flights.index', 'plane'),
                 $item(__('Offices'), 'offices.index', 'home'),
                 $item(__('Groups'), 'groups.index', 'people'),
-                $item(__('Between offices'), 'disputes.index', 'split', app(DisputeDesk::class)->open()->count()),
+                $item(__('Between offices'), 'disputes.index', 'split', app(DisputeDesk::class)->decidable()),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
             ],
             Role::Administrator => [
@@ -84,6 +87,19 @@ class Navigation
             default => null,
         };
 
-        return $status ? ChangeRequest::visibleTo($user)->where('status', $status)->count() : 0;
+        return $status ? ChangeRequest::visibleTo($user)->where('status', $status)->when($user->hasRole(Role::Reviewer), fn ($query) => $query->where('kind', '!=', ChangeKind::Claim))->count() : 0;
+    }
+
+    /** Pilgrims whom another office also lists, and for whom data entry has not sent a request yet. */
+    public static function disputesWaitingFor(User $user): int
+    {
+        if (! $user->hasRole(Role::DataEntry)) {
+            return 0;
+        }
+
+        $passports = app(DisputeDesk::class)->ofOffice($user->office_id)->pluck('passport_no')->unique();
+        $asked = app(PilgrimClaims::class)->about($passports)->where('office_id', $user->office_id)->whereIn('status', ChangeRequest::UNANSWERED);
+
+        return $passports->diff($asked->pluck('changes.passport_no'))->count();
     }
 }

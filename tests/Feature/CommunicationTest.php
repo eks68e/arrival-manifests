@@ -153,11 +153,11 @@ class CommunicationTest extends TestCase
             $this->import($office);
         }
 
-        $this->actingAs($this->user('nho-entry'))->get('/')->assertOk()->assertSeeInOrder(['Confirmed pilgrims', '119', 'Open problems', '62']);
-        $this->actingAs($this->user('nho-supervisor'))->get('/')->assertOk()->assertSee('119');
-        $this->actingAs($this->user('operations'))->get('/')->assertOk()->assertSeeInOrder(['Confirmed pilgrims', '451', 'Passports listed by two offices', '4']);
+        $this->actingAs($this->user('nho-entry'))->get('/')->assertOk()->assertSeeInOrder(['Confirmed pilgrims', '164', 'Open problems', '17']);
+        $this->actingAs($this->user('nho-supervisor'))->get('/')->assertOk()->assertSee('164');
+        $this->actingAs($this->user('operations'))->get('/')->assertOk()->assertSeeInOrder(['Confirmed pilgrims', '496', 'Passports listed by two offices', '4']);
         $this->get(route('centers.show', $this->record('IHS', 'Line 3')->office_id))->assertOk()->assertSeeInOrder(['Confirmed pilgrims', '165', 'sp-elyas-2']);
-        $this->actingAs($this->user('admin'))->get('/')->assertOk()->assertSee('de-eyad-1')->assertDontSee('451');
+        $this->actingAs($this->user('admin'))->get('/')->assertOk()->assertSee('de-eyad-1')->assertDontSee('496');
     }
 
     /** Checks who was told what since the last check. @param array<string, string> $expected title by person */

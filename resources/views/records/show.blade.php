@@ -34,6 +34,7 @@
         <section><h2>{{ __('Also repeated in the file') }}</h2>@foreach ($record->duplicates as $row)<a href="{{ route('records.show', $row) }}">{{ \App\Support\SourceRef::label($row->source_ref) }}</a> @endforeach</section>
     @endif
 
+    @if ($claim || $canClaim) @include('records.claim') @endif
     @include('records.actions')
 
     <div class="two">

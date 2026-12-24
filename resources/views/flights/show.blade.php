@@ -24,6 +24,7 @@
                 <tr><th>{{ __('Arrival (Makkah time)') }}</th><td><bdi>{{ $group->arrival() }}</bdi></td></tr>
                 <tr><th>{{ __('Airport') }}</th><td>{{ $group->airportName() }}</td></tr>
                 <tr><th>{{ __('Approval') }}</th><td>{{ $list?->stage->label() ?? __('No file yet') }}</td></tr>
+                <tr><th>{{ __('Changes after approval until') }}</th><td><bdi>{{ $group->changesCloseAt()->format('Y-m-d H:i') }}</bdi></td></tr>
             </table>
         </section>
         <section><h2>{{ __('Travellers') }}</h2>
@@ -41,13 +42,16 @@
             @if ($asked)
                 <p>{{ __('A request for :count places has been sent.', ['count' => $asked->changes['capacity']]) }} <span class="tag waiting">{{ $asked->statusLabel() }}</span> <a href="{{ route('change-requests.index') }}">{{ __('Change requests') }}</a></p>
             @elsecan('requestPlaces', $group)
-                <p class="muted">{{ __('Your supervisor passes the request on, and operations answers. The people who wait for a place are confirmed as soon as operations agrees.') }}</p>
+                @if ($closed)<p class="notice bad">{{ __('Changes for this flight are closed since :time (Makkah time), :hours hours before it arrives.', ['time' => $group->closingTime(), 'hours' => \App\Models\Group::CHANGES_CLOSE_HOURS]) }}</p>@else
+                <p>{{ __('The number of places belongs to operations. To get more:') }}</p>
+                @include('parts.way', ['steps' => [__('Data entry asks for more places, with the reason'), __('The supervisor passes it to operations or declines'), __('Operations agrees, and the waiting people are confirmed')]])
                 <form class="stack action" method="post" action="{{ route('flights.request-places', $group) }}">
                     @csrf
                     <div><label for="capacity">{{ __('Places needed (now :count)', ['count' => $group->capacity]) }}</label><input id="capacity" name="capacity" type="number" required min="{{ $group->capacity + 1 }}" max="{{ \App\Importing\GroupList::MOST_PLACES }}" value="{{ old('capacity', max($group->capacity + 1, $confirmed + $heldBack)) }}"></div>
                     <div><label for="places-reason">{{ __('Reason') }}</label><textarea id="places-reason" name="reason" rows="2" maxlength="500" required>{{ old('reason') }}</textarea></div>
                     <button>{{ __('Ask for more places') }}</button>
                 </form>
+                @endif
             @endif
         </section>
     @endif

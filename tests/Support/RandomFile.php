@@ -66,6 +66,14 @@ class RandomFile
         }
         $rows = $this->random->shuffleArray($rows);
 
+        // T4 has 8 places: the first 8 people in the file get them.
+        $places = self::GROUPS[3][1];
+        foreach ($rows as $index => $row) {
+            if ($row[2] === 'group_over_capacity' && $places-- > 0) {
+                $rows[$index] = [$row[0], 'accepted', '', 'early enough for a place'];
+            }
+        }
+
         $lines = array_fill(0, $this->random->getInt(0, 3), 'List of pilgrims 1448');
         $lines[] = $this->line($titles, $fields, $delimiter);
         foreach ($rows as $index => [$row, $state, $problem, $planted]) {

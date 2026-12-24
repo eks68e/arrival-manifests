@@ -4,7 +4,7 @@
     [$title, $text, $target] = match (true) {
         $waiting->isNotEmpty() => [__('Lists wait for your approval'), __('Check each list, then approve it or return it with a reason: :count.', ['count' => $waiting->count()]), route('imports.index')],
         $requests > 0 => [__('Change requests wait for you'), __('Read each one and answer it: :count.', ['count' => $requests]), route('change-requests.index')],
-        $disputes > 0 => [__('Passports listed by two offices'), __('Decide which office each person travels with: :count.', ['count' => $disputes]), route('disputes.index')],
+        $decidable > 0 => [__('Passports listed by two offices'), __('Decide which office each person travels with: :count.', ['count' => $decidable]), route('disputes.index')],
         default => [__('Nothing waits for you'), __('Nothing to do now. You get a notice when something changes.'), null],
     };
 @endphp

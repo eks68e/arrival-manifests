@@ -209,18 +209,27 @@ class SecondCheck
         $isRight || $this->wrong($record->source_ref, null, 'the state does not follow from the values');
     }
 
-    /** Nothing required is missing, the passport is valid on the day of arrival and the group is the office's own. */
+    /** Nothing required is missing, the passport is valid for six months after arrival and the group is the office's own. */
     private function mayTravel(ImportRecord $record): bool
     {
         $arrival = $record->group?->arrivalDate();
 
         return $arrival !== null && $record->group->office_id === $record->office_id
             && ! in_array(null, $record->only(['passport_no', 'passport_expires', 'name', 'sex', 'birth_date', 'nationality']), true)
-            && $record->passport_expires >= $arrival && $record->birth_date <= $arrival;
+            && $record->passport_expires >= $this->sixMonthsAfter($arrival) && $record->birth_date <= $arrival;
+    }
+
+    /** Worked out here again, from the rule and not from Group. 31 August gives the last day of February. */
+    private function sixMonthsAfter(string $day): string
+    {
+        [$year, $month, $date] = array_map(intval(...), explode('-', $day));
+        [$year, $month] = $month > 6 ? [$year + 1, $month - 6] : [$year, $month + 6];
+
+        return sprintf('%04d-%02d-%02d', $year, $month, min($date, (int) date('t', (int) mktime(0, 0, 0, $month, 1, $year))));
     }
 
     /**
-     * Nobody is counted twice, no group is overfull, and the pilgrims are exactly the confirmed records.
+     * Nobody is counted twice, no group is overfull, the places went to the first in the file, and the pilgrims are exactly the confirmed records.
      *
      * @param  Collection<int, ImportRecord>  $records
      */
@@ -231,6 +240,12 @@ class SecondCheck
         foreach ($confirmed->groupBy('group_id') as $people) {
             $group = $people->first()->group;
             $people->count() <= $group?->capacity || $this->wrong((string) $group?->code, 'group', 'more people than places');
+        }
+
+        foreach ($records->filter(fn (ImportRecord $record) => $record->issues->contains('code', IssueCode::GroupOverCapacity)) as $record) {
+            $inGroup = $confirmed->where('group_id', $record->group_id);
+            $inGroup->count() === $record->group?->capacity || $this->wrong($record->source_ref, 'group', 'waits for a place while the group has one');
+            $inGroup->max('position') < $record->position || $this->wrong($record->source_ref, 'group', 'waits while somebody later in the file has a place');
         }
 
         $twice = DB::table('import_records')->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')

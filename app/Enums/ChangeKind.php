@@ -9,6 +9,7 @@ enum ChangeKind: string
     case Reopen = 'reopen';
     case Places = 'places';
     case Add = 'add';
+    case Claim = 'claim';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum ChangeKind: string
             self::Reopen => __('Reopen the whole list'),
             self::Places => __('More places on a flight'),
             self::Add => __('Add a pilgrim'),
+            self::Claim => __('Keep a pilgrim that another office also lists'),
         };
     }
 }

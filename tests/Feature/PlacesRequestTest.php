@@ -39,7 +39,7 @@ class PlacesRequestTest extends TestCase
 
     public function test_the_waiting_people_are_confirmed_when_operations_agrees(): void
     {
-        $this->assertSame([0, 48], [$this->confirmed(), $this->heldBack()]);
+        $this->assertSame([45, 3], [$this->confirmed(), $this->heldBack()]);
         $this->actingAs($this->user('nho-entry'))->get(route('flights.show', $this->group))->assertOk()->assertSee('value="48"', false);
 
         $this->ask(48)->assertSessionHasNoErrors();
@@ -56,7 +56,7 @@ class PlacesRequestTest extends TestCase
         $this->answer('nho-supervisor', 'supervisor-agree', $request)->assertSessionHasErrors('action');
         $this->assertSame(45, $this->group->fresh()->capacity);
         $this->answer('nho-supervisor', 'forward', $request)->assertSessionHasNoErrors();
-        $this->assertSame([45, 0], [$this->group->fresh()->capacity, $this->confirmed()]);
+        $this->assertSame([45, 45], [$this->group->fresh()->capacity, $this->confirmed()]);
 
         $this->actingAs($this->user('operations'))->get(route('change-requests.index'))->assertSee('Larger plane')->assertSee('NHO-G2');
         $this->answer('operations', 'agree', $request)->assertSessionHasNoErrors();
@@ -81,16 +81,16 @@ class PlacesRequestTest extends TestCase
         $this->answer('nho-supervisor', 'forward', $second);
         $this->answer('operations', 'decline', $second)->assertSessionHasNoErrors();
 
-        $this->assertSame([45, 0, 48], [$this->group->fresh()->capacity, $this->confirmed(), $this->heldBack()]);
+        $this->assertSame([45, 45, 3], [$this->group->fresh()->capacity, $this->confirmed(), $this->heldBack()]);
     }
 
-    public function test_places_that_are_still_too_few_confirm_nobody(): void
+    public function test_places_that_are_still_too_few_go_to_the_next_in_the_file(): void
     {
         $this->ask(47);
         $this->answer('nho-supervisor', 'forward', ChangeRequest::sole());
         $this->answer('operations', 'agree', ChangeRequest::sole())->assertSessionHasNoErrors();
 
-        $this->assertSame([47, 0, 48], [$this->group->fresh()->capacity, $this->confirmed(), $this->heldBack()]);
+        $this->assertSame([47, 47, 1], [$this->group->fresh()->capacity, $this->confirmed(), $this->heldBack()]);
     }
 
     public function test_only_a_larger_number_can_be_asked_for(): void

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -64,6 +65,16 @@ class ManifestImport extends Model
     public function changeRequests(): HasMany
     {
         return $this->hasMany(ChangeRequest::class);
+    }
+
+    /**
+     * The flights of the people on this list, the earliest first.
+     *
+     * @return Collection<int, Group>
+     */
+    public function flights(): Collection
+    {
+        return Group::whereIn('id', $this->records()->whereNull('removed_reason')->whereNotNull('group_id')->select('group_id'))->orderBy('arrives_at_makkah')->get();
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Approval\ChangeRequests;
 use App\Enums\ChangeKind;
 use App\Enums\IssueCode;
+use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
 use App\Importing\GroupList;
@@ -51,7 +52,8 @@ class FlightController extends Controller
 
         return view('flights.show', [
             'group' => $group->load('office'),
-            'list' => $group->office->currentImport,
+            'list' => $list = $group->office->currentImport,
+            'closed' => $list?->stage === ListStage::Approved && $group->changesAreClosed(),
             'confirmed' => ($states['accepted'] ?? 0) + ($states['fixed'] ?? 0),
             'waiting' => $states['waiting'] ?? 0,
             'heldBack' => $travellers()->whereRelation('issues', 'code', IssueCode::GroupOverCapacity)->count(),

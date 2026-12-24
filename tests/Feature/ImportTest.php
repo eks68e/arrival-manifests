@@ -32,17 +32,17 @@ class ImportTest extends TestCase
     {
         $this->importAll();
 
-        $this->assertSame(['confirmed' => 119, 'waiting' => 62, 'refused' => 4, 'duplicate' => 14], $this->states('NHO'));
+        $this->assertSame(['confirmed' => 164, 'waiting' => 17, 'refused' => 4, 'duplicate' => 14], $this->states('NHO'));
         $this->assertSame(['confirmed' => 165, 'waiting' => 11, 'refused' => 0, 'duplicate' => 5], $this->states('IHS'));
         $this->assertSame(['confirmed' => 167, 'waiting' => 17, 'refused' => 0, 'duplicate' => 3], $this->states('APO'));
-        $this->assertSame(451, Pilgrim::where('is_active', true)->count());
+        $this->assertSame(496, Pilgrim::where('is_active', true)->count());
     }
 
     public function test_the_order_of_the_files_does_not_change_the_result(): void
     {
         $this->importAll(['APO', 'IHS', 'NHO']);
 
-        $this->assertSame(['confirmed' => 119, 'waiting' => 62, 'refused' => 4, 'duplicate' => 14], $this->states('NHO'));
+        $this->assertSame(['confirmed' => 164, 'waiting' => 17, 'refused' => 4, 'duplicate' => 14], $this->states('NHO'));
         $this->assertSame(['confirmed' => 167, 'waiting' => 17, 'refused' => 0, 'duplicate' => 3], $this->states('APO'));
     }
 
@@ -74,7 +74,7 @@ class ImportTest extends TestCase
         $corrected = preg_replace('/^C0453337,.*\r\n/m', '', $corrected);
         $import = $this->import('NHO', $corrected);
 
-        $this->assertSame(['added' => 1, 'updated' => 1, 'removed' => 1, 'unchanged' => 121], $import->people_summary);
+        $this->assertSame(['added' => 1, 'updated' => 1, 'removed' => 1, 'unchanged' => 166], $import->people_summary);
         $this->assertTrue(Pilgrim::firstWhere('passport_no', 'C1234567')->is_active);
         $this->assertFalse(Pilgrim::firstWhere('passport_no', 'C0453337')->is_active);
         $this->assertSame(199, ImportRecord::whereRelation('import', 'is_current', false)->count());
@@ -167,7 +167,11 @@ class ImportTest extends TestCase
         foreach (Office::with('groups')->get()->flatMap->groups as $group) {
             $this->assertLessThanOrEqual($group->capacity, Pilgrim::where('is_active', true)->where('group_id', $group->id)->count(), $group->code);
         }
-        $this->assertHasIssue($this->record('NHO', 'Line 53'), IssueCode::GroupOverCapacity);
+
+        // 48 people are ready for the 45 places of NHO-G2. The last three in the file wait.
+        $this->assertTrue($this->record('NHO', 'Line 53')->status->isConfirmed());
+        $waiting = ImportRecord::whereRelation('issues', 'code', IssueCode::GroupOverCapacity)->orderBy('position')->pluck('source_ref')->all();
+        $this->assertSame(['Line 102', 'Line 103', 'Line 104'], $waiting);
     }
 
     public function test_a_file_can_be_uploaded_and_traced_in_the_browser(): void

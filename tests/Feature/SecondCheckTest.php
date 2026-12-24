@@ -81,6 +81,13 @@ class SecondCheckTest extends TestCase
             'a question without a reason' => fn () => $waiting->issues()->delete(),
             'a pilgrim who is missing' => fn () => Pilgrim::where('import_record_id', $other->id)->update(['is_active' => false]),
             'a pilgrim with another name' => fn () => Pilgrim::where('import_record_id', $other->id)->update(['name' => 'Somebody Else']),
+            'a place for somebody later in the file' => function () use ($list) {
+                // Two people of NHO-G2 change places, everything else fits together.
+                [$first, $last] = array_map(fn ($line) => $list->records()->firstWhere('source_ref', $line), ['Line 54', 'Line 104']);
+                [$firstPosition, $lastPosition] = [$first->position, $last->position];
+                $first->update(['position' => $lastPosition]);
+                $last->update(['position' => $firstPosition]);
+            },
             'an overfull group' => fn () => TravelGroup::whereKey($person->group_id)->update(['capacity' => 3]),
         ];
 
