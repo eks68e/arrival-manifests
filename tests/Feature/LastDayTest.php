@@ -88,18 +88,18 @@ class LastDayTest extends TestCase
         $this->assertSame('Right Name', $person->fresh()->name);
     }
 
-    public function test_six_months_are_counted_to_a_real_day(): void
+    public function test_four_months_are_counted_to_a_real_day(): void
     {
         $until = fn (string $arrival) => (new Group(['arrives_at_makkah' => $arrival]))->passportValidUntil();
 
-        $this->assertSame(['2027-10-24', '2028-02-29', '2027-02-28'], [$until('2027-04-24 14:20:00'), $until('2027-08-31 01:00:00'), $until('2026-08-30 01:00:00')]);
+        $this->assertSame(['2027-08-24', '2028-02-29', '2027-02-28'], [$until('2027-04-24 14:20:00'), $until('2027-10-31 01:00:00'), $until('2026-10-30 01:00:00')]);
     }
 
     public function test_the_changed_rule_can_be_applied_to_lists_that_are_already_there(): void
     {
         $this->list->forceFill(['stage' => ListStage::WithOffice])->save();
         $person = $this->person('IHS-G1');
-        $person->forceFill(['passport_expires' => '2027-09-01'])->save(); // was enough before the rule changed
+        $person->forceFill(['passport_expires' => '2027-06-01'])->save(); // was enough before the rule changed
 
         $this->artisan('manifests:apply-passport-rule')->assertSuccessful();
         $this->assertSame([RecordStatus::Refused, 'passport_expired'], [$person->fresh()->status, $person->issues()->sole()->code->value]);
@@ -107,6 +107,26 @@ class LastDayTest extends TestCase
         $person->forceFill(['passport_expires' => '2027-10-26'])->save();
         $this->artisan('manifests:apply-passport-rule')->assertSuccessful();
         $this->assertTrue($person->fresh()->status->isConfirmed());
+    }
+
+    public function test_a_passport_that_ends_within_six_months_is_accepted_with_a_warning(): void
+    {
+        $group = new Group(['arrives_at_makkah' => '2027-04-24 14:20:00']);
+        $warned = fn (?string $expiry) => $group->passportWarning($expiry) !== null;
+        $this->assertSame([false, true, true, false, false], array_map($warned, ['2027-08-23', '2027-08-24', '2027-10-23', '2027-10-24', null]));
+
+        $person = $this->person('IHS-G1');
+        $soon = substr($person->group->arrivalDate(), 0, 4).'-09-20';
+        $person->forceFill(['passport_expires' => $soon])->save();
+        $this->artisan('manifests:apply-passport-rule')->assertSuccessful();
+
+        $this->assertTrue($person->fresh()->status->isConfirmed());
+        $this->assertSame(0, $person->issues()->count()); // so it does not stop the list
+        $this->actingAs($this->user('ihs-entry'));
+        foreach ([route('records.show', $person), route('flights.show', 'IHS-G1').'?q='.$person->passport_no, route('imports.show', $this->list).'?q='.$person->passport_no, route('reports.quality')] as $page) {
+            $this->get($page)->assertOk()->assertSee('Passport expires soon after arrival');
+        }
+        $this->get(route('reports.quality.download', 'csv'))->assertSee('less than 6 months after arrival');
     }
 
     private function at(string $makkah): void

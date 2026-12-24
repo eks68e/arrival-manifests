@@ -33,7 +33,7 @@ enum IssueCode: string
             self::PassportFormat => __('Passport number looks wrong'),
             self::SeveralPassports => __('More than one valid passport'),
             self::MissingExpiry => __('Passport expiry date is missing'),
-            self::PassportExpired => __('Passport expires less than six months after arrival'),
+            self::PassportExpired => __('Passport not valid long enough after arrival'),
             self::MissingName => __('Name is missing or not a name'),
             self::MissingSex => __('Sex is missing or unknown'),
             self::MissingBirthDate => __('Birth date is missing'),

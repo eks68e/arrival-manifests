@@ -237,7 +237,7 @@ class RowCleaner
         $row->format('mobile', $old, '+'.$number, 'Written in international format');
     }
 
-    /** The passport has to be valid for six months after the day of arrival. */
+    /** The passport has to be valid for Group::PASSPORT_MONTHS after the day of arrival. */
     private function passport(CleanRow $row, ?Group $group): void
     {
         $row->values['passport_no'] = null;
@@ -326,10 +326,10 @@ class RowCleaner
         $chosen = $valid[0] ?? $passports[0];
 
         if ($valid) {
-            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid for six months after arrival');
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid long enough after arrival');
             $row->correct('passport_expires', implode(', ', array_column($listed, 'old_expiry')), $chosen['expiry']['date'], 'Expiry date of the passport that is used');
         } else {
-            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Several passports listed, none valid for six months after arrival: kept the one that expires last');
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Several passports listed, none valid long enough after arrival: kept the one that expires last');
         }
 
         return $chosen;

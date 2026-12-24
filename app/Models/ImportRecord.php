@@ -83,6 +83,12 @@ class ImportRecord extends Model
         return $this->hasMany(RecordIssue::class);
     }
 
+    /** Only for confirmed people. The others have a problem that comes first. */
+    public function passportWarning(): ?string
+    {
+        return $this->status->isConfirmed() ? $this->group?->passportWarning($this->passport_expires) : null;
+    }
+
     /**
      * How the state of this row changed over time.
      *

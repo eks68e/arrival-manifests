@@ -75,7 +75,7 @@
                     <td>{{ $countries[$person->nationality ?? ''] ?? $person->nationality ?? '-' }}</td>
                     <td><bdi class="short">{{ $person->mobile ?? '-' }}</bdi></td>
                     <td><span @class(['tag', 'accepted' => $person->status->isConfirmed(), 'waiting' => ! $person->status->isConfirmed()])>{{ $person->status->isConfirmed() ? __('Confirmed') : __('Waiting') }}</span>
-                        @if (! $person->status->isConfirmed())<br><small>{{ $person->issues->map(fn ($i) => $i->code->label())->unique()->join(__('; ')) }}</small>@endif</td>
+                        @if (! $person->status->isConfirmed())<br><small>{{ $person->issues->map(fn ($i) => $i->code->label())->unique()->join(__('; ')) }}</small>@elseif ($group->passportWarning($person->passport_expires))<br><small>{{ __('Passport expires soon after arrival') }}: <bdi>{{ $person->passport_expires }}</bdi></small>@endif</td>
                 </tr>
             @empty
                 <tr><td colspan="7">{{ __('Nobody on this flight matches.') }}</td></tr>

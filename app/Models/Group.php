@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Phrase;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -17,8 +18,11 @@ class Group extends Model
 {
     use BelongsToOffice;
 
-    /** So that nobody is stuck in the country with a passport that ends just after arrival. */
-    public const PASSPORT_MONTHS = 6;
+    /** A passport that ends sooner after arrival is refused, so that nobody is stuck in the country. */
+    public const PASSPORT_MONTHS = 4;
+
+    /** A passport that ends sooner after arrival is accepted with a warning. */
+    public const PASSPORT_WARNING_MONTHS = 6;
 
     /** An approved list can be changed until this long before the flight arrives. */
     public const CHANGES_CLOSE_HOURS = 24;
@@ -45,10 +49,19 @@ class Group extends Model
         return substr($this->arrives_at_makkah, 0, 10);
     }
 
-    /** The first expiry date that is good enough, such as 2027-10-24 for an arrival on 2027-04-24. */
+    /** The first expiry date that is good enough, such as 2027-08-24 for an arrival on 2027-04-24. */
     public function passportValidUntil(): string
     {
         return CarbonImmutable::parse($this->arrivalDate())->addMonthsNoOverflow(self::PASSPORT_MONTHS)->toDateString();
+    }
+
+    /** What to tell about a passport that is accepted but ends soon. It is worked out from the date, so it never stops a list. */
+    public function passportWarning(?string $expiry): ?string
+    {
+        $safe = CarbonImmutable::parse($this->arrivalDate())->addMonthsNoOverflow(self::PASSPORT_WARNING_MONTHS)->toDateString();
+
+        return $expiry === null || $expiry < $this->passportValidUntil() || $expiry >= $safe ? null
+            : __('The passport expires on :expiry, less than :months months after arrival on :arrival. The person is accepted, but should renew it before travelling.', ['expiry' => Phrase::keepDateOrder($expiry), 'months' => self::PASSPORT_WARNING_MONTHS, 'arrival' => Phrase::keepDateOrder($this->arrivalDate())]);
     }
 
     /** The last moment for a change to an approved list. We know when a flight arrives, not when it leaves. */

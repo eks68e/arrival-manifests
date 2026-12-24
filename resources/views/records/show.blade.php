@@ -30,6 +30,9 @@
             </table>
         </section>
     @endif
+    @if ($warning = $record->passportWarning())
+        <section><h2>{{ __('Passport expires soon after arrival') }} <span class="tag waiting">{{ __('Warning') }}</span></h2>{{ $warning }}</section>
+    @endif
     @if ($record->duplicates->isNotEmpty())
         <section><h2>{{ __('Also repeated in the file') }}</h2>@foreach ($record->duplicates as $row)<a href="{{ route('records.show', $row) }}">{{ \App\Support\SourceRef::label($row->source_ref) }}</a> @endforeach</section>
     @endif

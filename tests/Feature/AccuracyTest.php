@@ -134,9 +134,9 @@ class AccuracyTest extends TestCase
         $this->assertSame([...array_fill(0, 8, 'accepted'), 'waiting'], $this->importRows($people(9))->pluck('status.value')->all()); // the last in the file
     }
 
-    public function test_a_passport_must_be_valid_for_six_months_after_arrival(): void
+    public function test_a_passport_must_be_valid_for_four_months_after_arrival(): void
     {
-        $records = $this->importRows([['Expiry Date' => '26/10/2027'], ['Name' => 'Chik Daud', 'Passport No' => 'A31118888', 'Expiry Date' => '25/10/2027']]);
+        $records = $this->importRows([['Expiry Date' => '26/08/2027'], ['Name' => 'Chik Daud', 'Passport No' => 'A31118888', 'Expiry Date' => '25/08/2027']]);
 
         $this->assertSame(['accepted', 'refused'], $records->pluck('status.value')->all());
     }

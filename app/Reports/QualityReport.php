@@ -90,10 +90,21 @@ class QualityReport
         return collect($found)->map(fn (array $problem, string $key) => $problem + ['records' => collect($records[$key])])->sortBy('label')->values();
     }
 
+    /**
+     * Confirmed people whose passport ends soon after arrival. They travel, but the office should know.
+     *
+     * @return Collection<int, ImportRecord>
+     */
+    public function warnings(): Collection
+    {
+        return $this->records(RecordStatus::Accepted)->concat($this->records(RecordStatus::Fixed))
+            ->filter(fn (ImportRecord $record) => $record->passportWarning() !== null)->sortBy('position')->values();
+    }
+
     /** @return Collection<int, ImportRecord> in the order of the file */
     public function records(RecordStatus $status): Collection
     {
-        return $this->list ? $this->list->records()->where('status', $status)->with(['issues', 'duplicateOf'])->orderBy('position')->get()->toBase() : collect();
+        return $this->list ? $this->list->records()->where('status', $status)->with(['issues', 'duplicateOf', 'group'])->orderBy('position')->get()->toBase() : collect();
     }
 
     /**
@@ -121,6 +132,9 @@ class QualityReport
             foreach ($this->problems($status) as $problem) {
                 $add($status->label(), $problem['label'], $problem['message'], '', $problem['records']->count(), $problem['records']->pluck('source_ref'));
             }
+        }
+        foreach ($this->warnings() as $record) {
+            $add(__('Warning'), __('Passport expires soon after arrival'), (string) $record->passportWarning(), '', 1, [$record->source_ref]);
         }
         foreach ($this->records(RecordStatus::Duplicate) as $record) {
             $add(RecordStatus::Duplicate->label(), __('Same person as :row', ['row' => SourceRef::label($record->duplicateOf->source_ref ?? '-')]), '', '', 1, [$record->source_ref]);

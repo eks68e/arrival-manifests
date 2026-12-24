@@ -66,6 +66,14 @@
                 @endforeach
                 <p class="muted">{{ __('One person can have more than one problem, so these lines can add up to more than the number of people.') }}</p>
 
+                @php($warnings = $report->warnings())
+                @if ($warnings->isNotEmpty())
+                    <h3><i class="dot c-waiting"></i>{{ __('Accepted with a warning') }} <span class="muted">{{ $warnings->count() }}</span></h3>
+                    <ul class="found">
+                        @foreach ($warnings as $record)<li><div><b>{{ __('Passport expires soon after arrival') }}</b> <small>{{ $record->passportWarning() }}</small><small><a href="{{ route('records.show', $record) }}">{{ \App\Support\SourceRef::label($record->source_ref) }}</a></small></div></li>@endforeach
+                    </ul>
+                @endif
+
                 @php($repeated = $report->records(RecordStatus::Duplicate))
                 @php($removed = $report->records(RecordStatus::Removed))
                 @if ($repeated->isNotEmpty())

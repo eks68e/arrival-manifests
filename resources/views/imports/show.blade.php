@@ -103,6 +103,7 @@
                             {{ $record->issues->map(fn ($i) => $i->code->label())->join(__('; ')) }}
                         @else
                             {{ $record->changes->where('kind', '!=', 'format')->map(fn ($c) => \App\Support\Phrase::show($c->reason))->unique()->join(__('; ')) }}
+                            @if ($record->passportWarning())<br><span class="tag waiting">{{ __('Warning') }}</span> {{ __('Passport expires soon after arrival') }}@endif
                         @endif
                     </td>
                 </tr>

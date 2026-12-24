@@ -86,7 +86,7 @@ class AuditTest extends TestCase
         $this->assertStringStartsWith("PK\x03\x04", $response->getContent());
         $this->assertStringContainsString('006282170176895', $response->getContent());
         $this->assertStringNotContainsString('APO-001200', $response->getContent());
-        $this->assertStringContainsString('The passport expires on 2026-07-06. It must be valid until 2027-11-01 or later: 6 months after arrival on 2027-05-01.', $response->getContent());
+        $this->assertStringContainsString('The passport expires on 2026-07-06. It must be valid until 2027-09-01 or later: 4 months after arrival on 2027-05-01.', $response->getContent());
         $this->assertStringContainsString('Same person as Line 4<', $response->getContent());
     }
 

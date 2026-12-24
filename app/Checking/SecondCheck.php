@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\DB;
  */
 class SecondCheck
 {
+    /** Written here a second time on purpose. If the rule in Group is made looser by mistake, the import stops at the first such person. */
+    private const PASSPORT_MONTHS = 4;
+
     private const VALUES = ['name', 'name_ar', 'sex', 'birth_date', 'nationality', 'mobile', 'group'];
 
     private const OPTIONAL = ['name_ar', 'mobile'];
@@ -209,21 +212,22 @@ class SecondCheck
         $isRight || $this->wrong($record->source_ref, null, 'the state does not follow from the values');
     }
 
-    /** Nothing required is missing, the passport is valid for six months after arrival and the group is the office's own. */
+    /** Nothing required is missing, the passport is valid long enough after arrival and the group is the office's own. */
     private function mayTravel(ImportRecord $record): bool
     {
         $arrival = $record->group?->arrivalDate();
 
         return $arrival !== null && $record->group->office_id === $record->office_id
             && ! in_array(null, $record->only(['passport_no', 'passport_expires', 'name', 'sex', 'birth_date', 'nationality']), true)
-            && $record->passport_expires >= $this->sixMonthsAfter($arrival) && $record->birth_date <= $arrival;
+            && $record->passport_expires >= $this->firstGoodExpiry($arrival) && $record->birth_date <= $arrival;
     }
 
-    /** Worked out here again, from the rule and not from Group. 31 August gives the last day of February. */
-    private function sixMonthsAfter(string $day): string
+    /** Worked out here again, from the rule and not from Group. 31 October gives the last day of February. */
+    private function firstGoodExpiry(string $arrival): string
     {
-        [$year, $month, $date] = array_map(intval(...), explode('-', $day));
-        [$year, $month] = $month > 6 ? [$year + 1, $month - 6] : [$year, $month + 6];
+        [$year, $month, $date] = array_map(intval(...), explode('-', $arrival));
+        $month += self::PASSPORT_MONTHS;
+        [$year, $month] = $month > 12 ? [$year + 1, $month - 12] : [$year, $month];
 
         return sprintf('%04d-%02d-%02d', $year, $month, min($date, (int) date('t', (int) mktime(0, 0, 0, $month, 1, $year))));
     }
