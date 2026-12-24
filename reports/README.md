@@ -1,0 +1,21 @@
+# The two reports
+
+Made from the three files in `data/`, each imported once into an empty database, before anybody corrected or approved anything. CSV can be read here on the page, Excel is easier to filter. Times are Makkah time.
+
+| Report | Files |
+|---|---|
+| Arrivals per day, office and flight | [CSV](arrivals-report.csv), [Excel](arrivals-report.xlsx) |
+| Data quality per office | [CSV](data-quality-report.csv), [Excel](data-quality-report.xlsx) |
+
+| Office | Records | Accepted | Fixed by the system | Waiting for a person | Refused | Repeated row |
+|---|---|---|---|---|---|---|
+| NHO | 199 | 59 | 60 | 62 | 4 | 14 |
+| IHS | 181 | 162 | 3 | 11 | 0 | 5 |
+| APO | 187 | 145 | 22 | 17 | 0 | 3 |
+| Total | 567 | 366 | 85 | 90 | 4 | 22 |
+
+**Why "Confirmed and approved" is 0:** only a person on an approved list counts as arriving, and a list with open problems cannot be approved. The 451 accepted and fixed people are in the column "Waiting for approval". They move to the first column when operations approves their list.
+
+**Why NHO has 48 people waiting in one flight:** NHO-G2 has 45 places and 48 people are ready to travel. The system does not choose who stays behind.
+
+To make the files again, run `php artisan migrate --seed` and `php artisan manifests:import` with an empty database, log in as operations and use the download buttons of the two reports.
