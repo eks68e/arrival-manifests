@@ -6,14 +6,14 @@
 @endphp
 @section('content')
     <h1>{{ __('Flights') }}</h1>
-    <p class="muted">{{ __('Open a flight to see who travels on it.') }}</p>
+    <p class="muted">{{ __('Click a flight to see its details.') }}</p>
     <div class="tiles">
         @include('parts.tile', ['label' => __('Flights'), 'number' => $groups->count(), 'icon' => 'plane', 'note' => $next ? __('Next arrival: :date', ['date' => $next->arrivalDate()]) : null])
         @include('parts.tile', ['label' => __('Confirmed travellers'), 'number' => $groups->sum('confirmed'), 'icon' => 'people', 'note' => __('of :count places', ['count' => $groups->sum('capacity')])])
         @include('parts.tile', ['label' => __('Travellers waiting for review'), 'number' => $groups->sum('waiting'), 'icon' => 'alert', 'tone' => $groups->sum('waiting') ? 'warn' : 'good'])
     </div>
     @foreach ($centers as $summary)
-        <section class="scroll">
+        <section>
             <div class="head"><h2>{{ __('Center :number', ['number' => $summary->office->number]) }} - {{ __($summary->office->name) }}</h2>
                 <span class="muted">{{ __(':confirmed confirmed of :places places', ['confirmed' => $summary->groups->sum('confirmed'), 'places' => $summary->places()]) }}</span></div>
             @include('parts.flights')

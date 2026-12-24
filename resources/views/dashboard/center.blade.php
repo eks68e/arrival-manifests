@@ -11,7 +11,7 @@
         @include('parts.tile', ['label' => __('Flights'), 'number' => $summary->groups->count(), 'icon' => 'plane'])
     </div>
     @if ($summary->list)<section><div class="head"><h2>{{ __('Where the list is') }}</h2><a href="{{ route('imports.show', $summary->list) }}">{{ __('Open list') }}</a></div>@include('parts.steps', ['stage' => $summary->list->stage]) @include('parts.people-split')</section>@endif
-    <section class="scroll"><h2>{{ __('Flights') }}</h2>@include('parts.flights')</section>
+    <section><h2>{{ __('Flights') }}</h2>@include('parts.flights')</section>
     <div class="two">
         <section><h2>{{ __('Problems') }}</h2>@include('parts.problems')</section>
         <section><h2>{{ __('Staff') }}</h2>

@@ -36,13 +36,13 @@ class Navigation
             Role::Reviewer => [
                 $item(__('Lists'), 'imports.index', 'list', self::listsWaitingFor($user), active: request()->routeIs('imports.*', 'records.*')),
                 $item(__('Flights'), 'flights.index', 'plane'),
+                $item(__('Offices'), 'offices.index', 'home'),
                 $item(__('Groups'), 'groups.index', 'people'),
                 $item(__('Between offices'), 'disputes.index', 'split', app(DisputeDesk::class)->open()->count()),
                 $item(__('Change requests'), 'change-requests.index', 'swap', self::requestsWaitingFor($user)),
             ],
             Role::Administrator => [
                 $item(__('Users'), 'users.index', 'people'),
-                $item(__('Offices'), 'offices.index', 'home'),
                 $item(__('Password requests'), 'password-requests.index', 'key', PasswordRequest::where('status', PasswordRequest::OPEN)->count()),
             ],
             default => [],

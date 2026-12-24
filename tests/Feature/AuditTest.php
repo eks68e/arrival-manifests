@@ -63,7 +63,18 @@ class AuditTest extends TestCase
     public function test_the_page_filters_records(): void
     {
         $this->actingAs($this->user('operations'));
-        $this->get(route('audit.index'))->assertOk()->assertSee('Found: 567');
+        // At first only what was corrected or needs a review, and never a value that did not change.
+        $corrected = ImportRecord::whereHas('changes', fn ($changes) => $changes->where('kind', 'correction'))->orWhereIn('status', ['waiting', 'refused'])->count();
+        $this->assertLessThan(567, $corrected);
+        $outcomes = '/class="tag (unchanged|not_given|format)"/';
+        for ($page = 1; $page <= ceil($corrected / 20); $page++) {
+            $html = $this->get(route('audit.index', ['page' => $page]))->assertOk()->assertSee("Found: {$corrected}")->getContent();
+            $this->assertDoesNotMatchRegularExpression($outcomes, $html);
+            $this->assertStringNotContainsString('nothing needs a review', $html);
+        }
+
+        $this->get(route('audit.index', ['status' => 'accepted', 'office' => 'IHS']))->assertSee('Found: 162')->assertSee('nothing needs a review');
+        $this->get(route('audit.index', ['kind' => 'format']))->assertSee('class="tag format"', false);
         $this->get(route('audit.index', ['office' => 'NHO', 'status' => 'refused']))->assertOk()->assertSee('Found: 4');
         $this->get(route('audit.index', ['kind' => 'correction', 'field' => 'arrival']))->assertOk()->assertSee('Found: 48');
     }

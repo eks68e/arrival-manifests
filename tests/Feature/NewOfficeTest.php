@@ -154,7 +154,7 @@ class NewOfficeTest extends TestCase
 
     public function test_only_the_right_role_adds_offices_groups_and_columns(): void
     {
-        foreach (['nho-entry', 'nho-supervisor', 'operations'] as $name) {
+        foreach (['nho-entry', 'nho-supervisor', 'admin'] as $name) {
             $this->actingAs($this->user($name))->get(route('offices.index'))->assertForbidden();
             $this->post(route('offices.store'), ['code' => 'NEW', 'name' => 'New Office', 'dial_code' => '1'])->assertForbidden();
         }
@@ -168,8 +168,14 @@ class NewOfficeTest extends TestCase
         }
         $this->assertSame([3, 12], [Office::count(), Group::count()]);
 
-        $this->actingAs($this->user('admin'))->get(route('offices.index'))->assertOk()->assertDontSee('NHO-G1');
+        $this->actingAs($this->user('operations'))->get(route('offices.index'))->assertOk()->assertSee('Nusantara');
         $this->post(route('offices.store'), ['code' => 'nho', 'name' => 'Copy', 'dial_code' => '1'])->assertSessionHasErrors('code');
+
+        // The administrator has to give the new office its accounts, so both see that it was added.
+        $this->post(route('offices.store'), ['code' => 'NEW', 'name' => 'New Office', 'dial_code' => '1'])->assertSessionHasNoErrors();
+        foreach (['operations', 'admin'] as $name) {
+            $this->actingAs($this->user($name))->get(route('decisions.index'))->assertSee('New Office (NEW)');
+        }
     }
 
     public function test_a_new_office_stays_separate_and_shows_everywhere(): void
@@ -204,7 +210,7 @@ class NewOfficeTest extends TestCase
     /** Through the site, as a person would do it. */
     private function newOffice(bool $groups = true): void
     {
-        $this->actingAs($this->user('admin'))->post(route('offices.store'), ['code' => 'MHO', 'name' => 'Melati Hajj Office', 'dial_code' => '+60'])->assertSessionHasNoErrors();
+        $this->actingAs($this->user('operations'))->post(route('offices.store'), ['code' => 'MHO', 'name' => 'Melati Hajj Office', 'dial_code' => '+60'])->assertSessionHasNoErrors();
         $office = Office::firstWhere('code', 'MHO');
         $this->assertSame([4, '60'], [$office->number, $office->dial_code]);
 

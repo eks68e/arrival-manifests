@@ -2,7 +2,7 @@
 @section('title', __('Audit log'))
 @section('content')
     <h1>{{ __('Audit log') }}</h1>
-    <p class="muted">{{ __('Every record in the current lists: each value as the office sent it, the value after cleaning, what happened to it and why.') }}</p>
+    <p class="muted">{{ __('What was corrected and what a person still has to look at: the value as the office sent it, the value after cleaning, and why.') }} {{ __('Values that did not change are left out. Open a person to see every value.') }}</p>
 
     <section>
         <form class="row" method="get">
@@ -28,7 +28,7 @@
             <button>{{ __('Show') }}</button>
             <a href="{{ route('audit.index') }}">{{ __('Clear') }}</a>
         </form>
-        <p>{{ __('Found: :count', ['count' => $records->total()]) }} - <a href="{{ route('audit.export', array_filter($filters)) }}">{{ __('Download these records as Excel') }}</a></p>
+        <p>{{ __('Found: :count', ['count' => $records->total()]) }} - <a href="{{ route('audit.export', array_filter($filters)) }}">{{ $isChosen || ($filters['office'] ?? null) ? __('Download these records as Excel') : __('Download every record as Excel') }}</a></p>
     </section>
 
     @foreach ($records as $record)
@@ -36,9 +36,11 @@
             <h2><a href="{{ route('records.show', $record) }}"><bdi>{{ $record->name ?? __('No name') }}</bdi></a> <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h2>
             <p class="muted">{{ __($record->office->name) }} - {{ \App\Support\SourceRef::label($record->source_ref) }}</p>
             <p><strong>{{ __('Why') }}:</strong> {{ $audit->why($record) }}</p>
+            @php($lines = array_filter($audit->lines($record), fn ($line) => $line->outcome->needsReading() || ($withFormat && $line->outcome === \App\Enums\FieldOutcome::Format)))
+            @if (! $lines)<p class="muted">{{ __('Nothing was corrected here and nothing needs a review.') }}</p>@else
             <table class="audit">
                 <tr><th>{{ __('Value') }}</th><th>{{ __('Before') }}</th><th>{{ __('After') }}</th><th>{{ __('What happened') }}</th><th>{{ __('Reason') }}</th></tr>
-                @foreach ($audit->lines($record) as $line)
+                @foreach ($lines as $line)
                     <tr>
                         <th>{{ $line->label }}</th>
                         <td><bdi class="short">{{ $line->before ?? __('empty') }}</bdi></td>
@@ -48,6 +50,7 @@
                     </tr>
                 @endforeach
             </table>
+            @endif
         </section>
     @endforeach
 

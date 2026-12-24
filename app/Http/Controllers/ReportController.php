@@ -17,12 +17,20 @@ use Illuminate\View\View;
 /** The two reports. Operations sees all offices, an office only itself, and administrators neither. */
 class ReportController extends Controller
 {
-    /** Who arrives when, and who is not counted yet. */
+    /** Who arrives when, and who is not counted yet. A card for each office opens its flights; a person with one office sees them at once. */
     public function arrivals(Request $request): View
     {
         Gate::authorize('viewAny', ManifestImport::class);
+        $offices = $this->offices($request->user());
+        $chosen = $this->chosen($request, $offices);
+        $report = new ArrivalsReport($request->user());
 
-        return view('reports.arrivals', ['report' => new ArrivalsReport($request->user())]);
+        return view('reports.arrivals', [
+            'report' => $report,
+            'offices' => $offices,
+            'chosen' => $chosen,
+            'details' => $chosen && $offices->count() > 1 ? new ArrivalsReport($request->user(), $chosen) : $report,
+        ]);
     }
 
     /** A card for each office. The details of one office open when its card is clicked; a person with one office sees them at once. */
@@ -30,12 +38,11 @@ class ReportController extends Controller
     {
         Gate::authorize('viewAny', ManifestImport::class);
 
-        $reports = $this->offices($request->user())->map(fn (Office $office) => new QualityReport($office));
-        $code = $request->validate(['office' => ['nullable', 'string', 'max:20']])['office'] ?? null;
-        $chosen = $reports->count() === 1 && $code === null ? $reports->first() : $reports->first(fn (QualityReport $report) => $report->office->code === $code);
-        abort_if($code !== null && $chosen === null, 404); // the office of somebody else looks like one that does not exist
+        $offices = $this->offices($request->user());
+        $chosen = $this->chosen($request, $offices);
+        $reports = $offices->map(fn (Office $office) => new QualityReport($office));
 
-        return view('reports.quality', ['reports' => $reports, 'chosen' => $chosen]);
+        return view('reports.quality', ['reports' => $reports, 'chosen' => $reports->first(fn (QualityReport $report) => $report->office === $chosen)]);
     }
 
     /** The arrivals as a file, with the same numbers as the page. */
@@ -54,6 +61,20 @@ class ReportController extends Controller
         $rows = $this->offices($request->user())->flatMap(fn (Office $office) => (new QualityReport($office))->table())->values()->all();
 
         return $this->file($format, 'data-quality-report', __('Data quality'), QualityReport::header(), $rows, [12, 28, 24, 30, 50, 34, 10, 60]);
+    }
+
+    /**
+     * The office whose card was clicked. The office of somebody else looks like one that does not exist.
+     *
+     * @param  Collection<int, Office>  $offices
+     */
+    private function chosen(Request $request, Collection $offices): ?Office
+    {
+        $code = $request->validate(['office' => ['nullable', 'string', 'max:20']])['office'] ?? null;
+        $chosen = $code === null && $offices->count() === 1 ? $offices->first() : $offices->firstWhere('code', $code);
+        abort_if($code !== null && $chosen === null, 404);
+
+        return $chosen;
     }
 
     /**

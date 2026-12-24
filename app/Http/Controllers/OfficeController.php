@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
-/** The administrator adds a new office. Its people, groups and file follow after that. */
+/** Operations adds a new office. Its groups, people and file follow after that. */
 class OfficeController extends Controller
 {
     public function index(): View
@@ -37,6 +37,6 @@ class OfficeController extends Controller
             $log->record(DecisionAction::OfficeCreated, $request->user(), details: [['field' => 'office', 'old' => null, 'new' => "{$office->number} - {$office->name} ({$office->code})"]]);
         });
 
-        return redirect()->route('offices.index')->with('message', __('The office was added. Now add its data entry person and supervisor, and operations adds its groups.'));
+        return redirect()->route('offices.index')->with('message', __('The office was added. Now add its groups, and an administrator adds its data entry person and supervisor.'));
     }
 }

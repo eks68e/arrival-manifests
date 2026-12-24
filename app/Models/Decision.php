@@ -80,6 +80,7 @@ class Decision extends Model
 
     /**
      * Offices see decisions about their own list, operations about all lists, administrators about users.
+     * Both of the last two see a new office: operations adds it, and an administrator gives it its accounts.
      *
      * @param  Builder<Decision>  $query
      */
@@ -88,7 +89,7 @@ class Decision extends Model
         match ($user->role) {
             Role::DataEntry, Role::Supervisor => $query->where('office_id', $user->office_id),
             Role::Reviewer => $query->whereNotIn('action', DecisionAction::ABOUT_USERS),
-            Role::Administrator => $query->whereIn('action', DecisionAction::ABOUT_USERS),
+            Role::Administrator => $query->whereIn('action', [...DecisionAction::ABOUT_USERS, DecisionAction::OfficeCreated]),
             default => $query->whereRaw('1 = 0'),
         };
     }

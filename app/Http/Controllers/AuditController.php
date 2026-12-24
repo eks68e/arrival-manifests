@@ -26,10 +26,15 @@ class AuditController extends Controller
     public function index(Request $request, RecordAudit $audit): View
     {
         $filters = $this->filters($request);
+        $isChosen = array_filter($filters, fn (?string $value, string $name) => $value !== null && $name !== 'office', ARRAY_FILTER_USE_BOTH) !== [];
 
         return view('audit.index', [
             'audit' => $audit,
-            'records' => $this->records($request, $filters)->paginate(20)->withQueryString(),
+            // Until somebody asks for more, only the records that were corrected or wait for a person.
+            'records' => $this->records($request, $filters)->unless($isChosen, $this->worthReading(...))->paginate(20)->withQueryString(),
+            'isChosen' => $isChosen,
+            // Format changes are shown only when the filters ask for them.
+            'withFormat' => ($filters['kind'] ?? null) === RecordChange::FORMAT || isset($filters['field']),
             'filters' => $filters,
             'offices' => Office::when($request->user()->office_id, fn ($query, $id) => $query->whereKey($id))->orderBy('id')->get(),
             'statuses' => RecordStatus::cases(),
@@ -68,6 +73,14 @@ class AuditController extends Controller
             'field' => ['nullable', Rule::in(array_keys(RecordAudit::fields()))],
             'q' => ['nullable', 'string', 'max:100'],
         ]);
+    }
+
+    /** @param Builder<ImportRecord> $query */
+    private function worthReading(Builder $query): void
+    {
+        $query->where(fn (Builder $either) => $either
+            ->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused])
+            ->orWhereHas('changes', fn ($changes) => $changes->whereIn('kind', [RecordChange::CORRECTION, RecordChange::MANUAL])));
     }
 
     /**

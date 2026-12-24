@@ -8,7 +8,6 @@
         'waiting' => __('An open question about the record. Not counted.'),
         'refused' => __('Breaks a rule. Not counted until it is corrected.'),
     ];
-    $day = fn (string $date) => \Illuminate\Support\Carbon::parse($date)->translatedFormat('j F Y');
 @endphp
 @section('content')
     <div class="head"><h1>{{ __('Arrivals') }}</h1>@include('reports.downloads', ['route' => 'reports.arrivals.download'])</div>
@@ -20,28 +19,30 @@
         @endforeach
     </div>
 
-    <section class="scroll">
-        <table class="report">
-            <thead><tr><th>{{ __('Arrival (Makkah time)') }}</th><th>{{ __('Office') }}</th><th>{{ __('Flight') }}</th><th>{{ __('Group') }}</th><th class="n">{{ __('Places') }}</th>@foreach ($labels as $state => $label)<th class="n"><i class="dot c-{{ $state }}"></i>{{ $label }}</th>@endforeach</tr></thead>
-            @foreach ($report->days() as $date => $flights)
-                <tbody>
-                    <tr class="day"><th colspan="9" scope="rowgroup"><time datetime="{{ $date }}">{{ $day($date) }}</time></th></tr>
-                    @foreach ($flights as $flight)
-                        @php($group = $flight['group'])
-                        <tr><td><bdi>{{ substr($group->arrival(), 11) }}</bdi></td><td>{{ __($group->office->name) }}</td>
-                            <td class="short"><a href="{{ route('flights.show', $group) }}"><bdi>{{ $group->flight_no }}</bdi></a> <small class="muted">{{ $group->airportName() }}</small></td><td><bdi class="short">{{ $group->code }}</bdi></td><td class="n">{{ $group->capacity }}</td>
-                            @foreach ($flight['counts'] as $state => $count)<td @class(['n', 'muted' => ! $count, 'strong' => $state === 'arriving'])>{{ $count }}</td>@endforeach</tr>
-                    @endforeach
-                    <tr class="sum"><td colspan="4">{{ __('Total of the day') }}</td><td class="n">{{ $flights->sum(fn ($f) => $f['group']->capacity) }}</td>@foreach ($labels as $state => $label)<td class="n">{{ $flights->sum(fn ($f) => $f['counts'][$state]) }}</td>@endforeach</tr>
-                </tbody>
+    @if ($offices->count() > 1)
+        <p class="muted">{{ __('Click an office to see its details.') }}</p>
+        <nav class="office-cards" aria-label="{{ __('Offices') }}">
+            @foreach ($offices as $office)
+                @php($isOpen = $chosen === $office)
+                @php($totals = $report->totalsOf($office))
+                <a class="office-card" @if ($isOpen) aria-current="true" @endif href="{{ $isOpen ? route('reports.arrivals') : route('reports.arrivals', ['office' => $office->code]).'#details' }}">
+                    <span class="name">{{ __($office->name) }}</span>
+                    @if ($office->currentImport)
+                        <span class="muted">{{ __('Flights') }}: {{ $report->flights->filter(fn ($flight) => $flight['group']->office_id === $office->id)->count() }}</span>
+                        <span class="split" aria-hidden="true">@foreach (array_filter($totals) as $state => $total)<i class="c-{{ $state }}" style="flex: {{ $total }}"></i>@endforeach</span>
+                        <span class="card-counts four">@foreach ($totals as $state => $total)<span><b>{{ $total }}</b><i class="dot c-{{ $state }}"></i>{{ $labels[$state] }}</span>@endforeach</span>
+                    @else
+                        <span class="muted">{{ __('No file yet') }}</span>
+                    @endif
+                    <span class="go">{{ $isOpen ? __('Hide the details') : __('Show the details') }}</span>
+                </a>
             @endforeach
-            <tbody>
-                @if (array_sum($report->withoutFlight))
-                    <tr><td colspan="4">{{ __('No flight yet: the group is not known') }}</td><td class="n">-</td>@foreach ($report->withoutFlight as $count)<td @class(['n', 'muted' => ! $count])>{{ $count }}</td>@endforeach</tr>
-                @endif
-                <tr class="sum all"><td colspan="4">{{ __('Total') }}</td><td class="n">{{ $report->flights->sum(fn ($f) => $f['group']->capacity) }}</td>@foreach ($report->totals as $total)<td class="n">{{ $total }}</td>@endforeach</tr>
-            </tbody>
-        </table>
-        <p class="muted">{{ __('Left out of every number: repeated rows (:duplicate) and people taken off the list (:removed).', $report->leftOut) }}</p>
-    </section>
+        </nav>
+    @endif
+
+    @if ($chosen)
+        <section id="details" class="scroll"><h2>{{ __($chosen->name) }}</h2>@include('reports.arrivals-table', ['report' => $details, 'oneOffice' => true])</section>
+    @else
+        <section class="scroll"><details class="all-days"><summary>{{ __('All offices together, day by day') }}</summary>@include('reports.arrivals-table')</details></section>
+    @endif
 @endsection

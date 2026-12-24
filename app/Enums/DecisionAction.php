@@ -28,8 +28,8 @@ enum DecisionAction: string
     case GroupsAdded = 'groups_added';
     case ColumnsConfirmed = 'columns_confirmed';
 
-    /** What administrators do and see. */
-    public const ABOUT_USERS = [self::OfficeCreated, self::UserCreated, self::UserChanged, self::PasswordChanged, self::PasswordRequestDeclined];
+    /** What administrators do. Only they see it. */
+    public const ABOUT_USERS = [self::UserCreated, self::UserChanged, self::PasswordChanged, self::PasswordRequestDeclined];
 
     public function label(): string
     {

@@ -63,6 +63,24 @@ class ReportTest extends TestCase
         }
     }
 
+    public function test_the_arrivals_of_an_office_open_when_its_card_is_clicked(): void
+    {
+        $this->actingAs($this->user('operations'));
+        $page = $this->get('/reports/arrivals')->assertSee('?office=NHO#details', false)->assertDontSee('id="details"', false);
+        $sums = array_fill_keys(ArrivalsReport::STATES, 0);
+        foreach (Office::all() as $office) {
+            $own = $page->viewData('report')->totalsOf($office);
+            $this->assertSame($own, $this->get("/reports/arrivals?office={$office->code}")->assertSee('id="details"', false)->viewData('details')->totals);
+            $sums = array_map(fn ($sum, $total) => $sum + $total, $sums, $own);
+        }
+        $this->assertSame(array_values($page->viewData('report')->totals), array_values($sums));
+        $this->get('/reports/arrivals?office=NHO')->assertSee('GA980')->assertDontSee('PK741');
+        $this->get('/reports/arrivals?office=XXX')->assertNotFound();
+
+        $this->actingAs($this->user('ihs-entry'))->get('/reports/arrivals')->assertSee('id="details"', false)->assertSee('PK741')->assertDontSee('?office=', false);
+        $this->get('/reports/arrivals?office=NHO')->assertNotFound();
+    }
+
     public function test_the_details_of_an_office_open_when_its_card_is_clicked(): void
     {
         $this->actingAs($this->user('operations'));

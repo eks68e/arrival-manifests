@@ -110,7 +110,7 @@ class GroupList
         }
 
         $office = $offices[mb_strtoupper((string) $row['office_code'])]
-            ?? throw new ImportFailed("{$where}: ".__('There is no office with the code :code. The administrator adds offices.', ['code' => $row['office_code']]));
+            ?? throw new ImportFailed("{$where}: ".__('There is no office with the code :code. Add the office first.', ['code' => $row['office_code']]));
 
         return ['office_id' => $office->id, 'code' => $row['group_code'], 'capacity' => (int) $row['capacity'], 'flight_no' => $row['flight_no'], 'arrives_at_makkah' => $row['arrival_makkah_time'].':00', 'airport' => $row['airport']];
     }

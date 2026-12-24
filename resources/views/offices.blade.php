@@ -22,7 +22,7 @@
                     <small class="muted">{{ __('It completes mobile numbers that start with 0.') }}</small></div>
                 <button>{{ __('Add the office') }}</button>
             </form>
-            <p class="muted small">{{ __('Next: 1. add its data entry person and supervisor in Users. 2. Operations adds its groups. 3. Data entry uploads the file.') }}</p>
+            <p class="muted small">{{ __('Next: 1. add its groups in Groups. 2. An administrator adds its data entry person and supervisor. 3. Data entry uploads the file.') }}</p>
         </section>
     </div>
 @endsection

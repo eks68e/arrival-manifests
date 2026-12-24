@@ -15,6 +15,12 @@ enum FieldOutcome: string
     /** The values differ and nothing says why. This must never happen, and a test checks it. */
     case Unexplained = 'unexplained';
 
+    /** Corrected, or a person has to look at it. The audit page opens with these; the record's own page and the Excel file show every value. */
+    public function needsReading(): bool
+    {
+        return in_array($this, [self::Problem, self::Fixed, self::Manual, self::Unexplained], true);
+    }
+
     public function label(): string
     {
         return match ($this) {

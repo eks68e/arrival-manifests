@@ -6,6 +6,7 @@ use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Models\Group;
 use App\Models\ImportRecord;
+use App\Models\Office;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -42,16 +43,17 @@ class ArrivalsReport
     /** @var array{duplicate: int, removed: int} rows that are not one more person */
     public readonly array $leftOut;
 
-    /** Counts everything in one query, then puts each number at its flight. */
-    public function __construct(User $user)
+    /** Counts everything in one query, then puts each number at its flight. With an office, only that one. */
+    public function __construct(User $user, ?Office $office = null)
     {
         $counted = ImportRecord::visibleTo($user)->toBase()
             ->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')
             ->where('manifest_imports.is_current', true)
+            ->when($office, fn ($query) => $query->where('import_records.office_id', $office?->id))
             ->selectRaw('import_records.office_id, group_id, status, stage, count(*) as total')->groupBy('import_records.office_id', 'group_id', 'status', 'stage')->get();
 
         $byGroup = $counted->groupBy(fn (object $row): int => (int) $row->group_id);
-        $this->flights = Group::visibleTo($user)->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()
+        $this->flights = Group::visibleTo($user)->when($office, fn ($query) => $query->where('office_id', $office?->id))->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()
             ->map(fn (Group $group) => ['group' => $group, 'counts' => $this->states($byGroup->get($group->id, collect()))]);
         $this->withoutFlight = $this->states($byGroup->get(0, collect()));
         $this->withoutFlightByOffice = $byGroup->get(0, collect())->groupBy(fn (object $row): int => (int) $row->office_id)->map(fn (Collection $rows) => $this->states($rows))->all();
@@ -70,6 +72,16 @@ class ArrivalsReport
     public function days(): Collection
     {
         return $this->flights->groupBy(fn (array $flight) => $flight['group']->arrivalDate());
+    }
+
+    /** @return array<string, int> the people of one office by state, with and without a flight */
+    public function totalsOf(Office $office): array
+    {
+        $flights = $this->flights->filter(fn (array $flight) => $flight['group']->office_id === $office->id);
+
+        return collect(self::STATES)->mapWithKeys(fn (string $state) => [
+            $state => $flights->sum(fn (array $flight) => $flight['counts'][$state]) + ($this->withoutFlightByOffice[$office->id][$state] ?? 0),
+        ])->all();
     }
 
     /** @return array<string, string> the name of each state */

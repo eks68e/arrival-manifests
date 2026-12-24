@@ -37,7 +37,7 @@ class AppServiceProvider extends ServiceProvider
             ])));
 
         Gate::define('manage-users', fn (User $user) => $user->hasRole(Role::Administrator));
-        Gate::define('manage-offices', fn (User $user) => $user->hasRole(Role::Administrator));
+        Gate::define('manage-offices', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('manage-groups', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('view-centers', fn (User $user) => $user->hasRole(Role::Reviewer));
         Gate::define('settle-disputes', fn (User $user) => $user->hasRole(Role::Reviewer));

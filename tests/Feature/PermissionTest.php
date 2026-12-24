@@ -75,7 +75,7 @@ class PermissionTest extends TestCase
             route('notices.index') => [200, 200, 200, 200, 200, 200],
             route('account.edit') => [200, 200, 200, 200, 200, 200],
             route('users.index') => [403, 403, 403, 403, 403, 200],
-            route('offices.index') => [403, 403, 403, 403, 403, 200],
+            route('offices.index') => [403, 403, 403, 403, 200, 403],
             route('groups.index') => [403, 403, 403, 403, 200, 403],
             route('imports.columns') => [302, 403, 302, 403, 403, 403],
             route('users.create') => [403, 403, 403, 403, 403, 200],
@@ -116,7 +116,7 @@ class PermissionTest extends TestCase
             [route('change-requests.decline', $change), [], ['operations']],
             [route('disputes.settle'), ['passport_no' => 'X', 'office_id' => 1], ['operations']],
             [route('users.store'), [], ['admin']],
-            [route('offices.store'), [], ['admin']],
+            [route('offices.store'), [], ['operations']],
             [route('groups.store'), [], ['operations']],
             [route('imports.columns.store'), [], ['ihs-entry', 'nho-entry']],
         ];
@@ -143,18 +143,21 @@ class PermissionTest extends TestCase
     {
         $this->import('NHO');
         $stranger = $this->record('NHO', 'Line 5');
+        $everyRecord = fn () => array_sum(array_map(fn (RecordStatus $status) => $this->get(route('audit.index', ['status' => $status->value]))->viewData('records')->total(), RecordStatus::cases()));
 
         foreach (['ihs-entry', 'ihs-supervisor'] as $name) {
             $this->actingAs($this->user($name));
             $this->get('/')->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara');
             $this->get(route('imports.index'))->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara')->assertDontSee('office-a-manifest.csv');
-            $this->get(route('audit.index'))->assertSee('Found: 181')->assertDontSee('Nusantara');
+            $this->get(route('audit.index'))->assertOk()->assertDontSee('Nusantara');
+            $this->assertSame(181, $everyRecord());
             $this->get(route('audit.index', ['office' => 'NHO']))->assertSee('Found: 0');
             $this->get(route('audit.index', ['q' => $stranger->passport_no]))->assertSee('Found: 0');
             $this->get(route('decisions.index'))->assertDontSee('office-a-manifest.csv');
             $this->assertStringNotContainsString($stranger->passport_no, $this->get(route('audit.export'))->getContent());
         }
-        $this->actingAs($this->user('operations'))->get(route('audit.index'))->assertSee('Found: 380');
+        $this->actingAs($this->user('operations'));
+        $this->assertSame(380, $everyRecord());
     }
 
     public function test_an_upload_always_goes_to_the_persons_own_office(): void
