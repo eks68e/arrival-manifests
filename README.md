@@ -4,6 +4,8 @@ Imports the pilgrim lists that Hajj offices send, cleans them, and shows what ar
 
 **Built so far:** Part 1, the import, Part 2, people, permissions and approval, and Part 3, the two reports.
 
+The data model, the decisions and what changes at a larger size are in [`DESIGN.md`](DESIGN.md).
+
 ## Run it
 
 Needs PHP 8.4 or newer with the `intl`, `iconv` and `pdo_sqlite` extensions, and Composer.
@@ -35,16 +37,19 @@ Somebody who forgot the password sends their name, job title and center number f
 
 ## Reports
 
+Ready copies made from the three files are in [`reports/`](reports/README.md).
+
 Data entry, supervisors and operations open both from the menu. An office gets only its own numbers, administrators get none. Each page downloads as CSV or Excel.
 
-- **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. The numbers come from `app/Reports/ArrivalsReport.php`.
+- **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. Operations gets a card for each office that opens its flights, and all offices together day by day. The numbers come from `app/Reports/ArrivalsReport.php`.
 - **Data quality**, for the current file of each office: its state on arrival and now, every kind of change with an example and its row numbers, and why each person waits or was refused. The numbers come from `app/Reports/QualityReport.php`.
 
 ## A new office, without new code
 
-1. The administrator adds the office, its data entry person and its supervisor (Offices, Users).
+1. Operations adds the office (Offices).
 2. Operations adds its groups, one by one or from a file with the columns of `groups.csv` (Groups). Without groups an office cannot upload.
-3. Data entry uploads the raw file. The site finds the separator, the line with the titles and what each column holds, by its title and by its values, and shows this with examples. **Nothing is imported until the person confirms the columns**, because one wrong column would spoil every pilgrim. The next file with the same titles is read without asking.
+3. An administrator adds its data entry person and its supervisor (Users).
+4. Data entry uploads the raw file. The site finds the separator, the line with the titles and what each column holds, by its title and by its values, and shows this with examples. **Nothing is imported until the person confirms the columns**, because one wrong column would spoil every pilgrim. The next file with the same titles is read without asking.
 
 After that the file passes the same rules as the others. The code is in `app/Importing/LayoutGuesser.php` and `app/Importing/Parsers/LayoutParser.php`. The first three offices keep their own parsers.
 
@@ -72,7 +77,7 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
 - Everyone can write to everyone, except across two offices, because offices must not learn about each other.
-- Flights: each center sees its own flights and the people on them. Operations sees every center, one after the other. Administrators see none.
+- Flights: each flight is a card that opens its details. Each center sees its own flights and the people on them. Operations sees every center, one after the other. Administrators see none.
 - Each role has its own first page. The arrivals on it can be narrowed by state, day and office, and every number is added up from the table below it (`resources/views/parts/arrivals-panel.blade.php`). The numbers come from `app/Reports/OfficeSummary.php`.
 
 `tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards.
@@ -83,7 +88,7 @@ The site is in English and Arabic (right to left). It starts in the browser's la
 
 ## Audit log
 
-`/audit` shows every record with each value before and after, its state and the reason for every change. The link on that page downloads the same log as an Excel file. A test fails if any value changes without a recorded reason.
+`/audit` opens with the records that were corrected or wait for a person, and only those values, before and after, with the reason. The filters show the other records and the format changes. Every value of every record is on the record's own page and in the Excel file that the page downloads. A test fails if any value changes without a recorded reason.
 
 ## Checks
 
@@ -118,11 +123,24 @@ Behind the normal checks there is a second line of defence, tested in `tests/Fea
 UPDATE_EXPECTED=1 php artisan test --filter=RegressionTest
 ```
 
+## Second check of every file
+
+After an import and before it is final, `app/Checking/SecondCheck.php` reads the file again with separate code and compares it with what was saved. **One difference stops the import and nothing is saved.** It asks:
+
+- Is every line of the file either a person or listed as "not a person", once?
+- Does every saved value say the same as its cell?
+- Is every change noted, and does every missing value have a reason?
+- Does everyone who is confirmed keep the rules: all values there, passport valid on arrival, no group overfull, nobody counted twice?
+
+It uses no code of `app/Importing`, because the same mistake twice would look like an agreement. A nationality it cannot recognise is counted as "cannot be told" and shown, not passed as right. It cannot find a wrong value that the office itself wrote and that looks normal, such as a birth date that is one year off.
+
+`php artisan manifests:check` does the same for the current lists at any time and changes nothing. `tests/Feature/SecondCheckTest.php` plants 23 kinds of mistakes, and each one must be found.
+
 ## Accuracy test
 
 `tests/Feature/AccuracyTest.php` makes files with a random layout (order and language of the columns, separator, date format, encoding) and plants 20 kinds of mistakes. `tests/Support/RandomFile.php` knows the right answer for each line and uses no code of the application. The same test holds strange values, such as the name "???" or an expiry in 2099.
 
-Import time for one file in a database that already holds the smaller ones: 200 people 0.3 s, 1,000 people 1.2 s, 3,000 people 3.9 s, 8,000 people 10 s. Every upload and correction compares the current lists of all offices again, so this time grows with the whole database and not only with the file. For 300 offices, compare only the offices that share a passport and run it in a queue. One Excel file of the audit log holds 6,000 people at most.
+Import time for one file in a database that already holds the smaller ones: 200 people 0.3 s, 1,000 people 1.2 s, 3,000 people 3.9 s, 8,000 people 10 s. This was measured before the second check, which adds about half (3,000 people now take 5.1 s). Every upload and correction compares the current lists of all offices again, so this time grows with the whole database and not only with the file. For 300 offices, compare only the offices that share a passport and run it in a queue. One Excel file of the audit log holds 6,000 people at most.
 
 ## Performance test
 
