@@ -18,6 +18,9 @@
                 ? __('The total written in the file is :total, which matches.', ['total' => $import->declared_total])
                 : __('The total written in the file is :total. This does not match the :count records we read.', ['total' => $import->declared_total, 'count' => $import->arrived_count]) }}</p>
         @endif
+        @if ($check = $import->second_check)
+            <p class="notice ok">{{ __('Second check: separate code read the file again and compared :values values of :records people with what was saved. No differences.', ['values' => number_format($check['values']), 'records' => $check['records']]) }}@if ($check['unproven']) {{ __(':count values could not be told by the second check. Look at them yourself.', ['count' => $check['unproven']]) }}@endif</p>
+        @endif
         @if ($import->people_summary)
             <p>{{ __('Confirmed pilgrims when this file was imported: :added added, :updated updated, :removed removed, :unchanged unchanged.', $import->people_summary) }}</p>
         @endif

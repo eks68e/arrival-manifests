@@ -5,6 +5,7 @@ namespace App\Importing;
 use App\Approval\DecisionLog;
 use App\Approval\ListWorkflow;
 use App\Approval\Notifier;
+use App\Checking\SecondCheck;
 use App\Enums\DecisionAction;
 use App\Enums\IssueCode;
 use App\Enums\Role;
@@ -22,7 +23,9 @@ use App\Models\Office;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
 use App\Models\User;
+use App\Support\SourceRef;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -43,6 +46,7 @@ class ManifestImporter
         private readonly ListWorkflow $workflow,
         private readonly DecisionLog $log,
         private readonly Notifier $notify,
+        private readonly SecondCheck $check,
     ) {}
 
     /**
@@ -86,7 +90,7 @@ class ManifestImporter
         $path = "manifests/{$office->code}/{$hash}";
         Storage::put($path, $contents);
 
-        return DB::transaction(function () use ($office, $filename, $hash, $path, $file, $rows, $by, $layout) {
+        return DB::transaction(function () use ($office, $contents, $filename, $hash, $path, $file, $rows, $by, $layout) {
             if ($current = $office->currentImport()->lockForUpdate()->first()) {
                 $this->workflow->assertEditable($current);
                 $this->closeRequests($current, $by);
@@ -110,12 +114,31 @@ class ManifestImporter
             ]);
 
             $this->save($import, $rows);
-            $import->update(['people_summary' => $this->reconciler->run($import)]);
+            $import->update(['people_summary' => $this->reconciler->run($import), 'second_check' => $this->secondCheck($import, $contents)]);
             $this->log->record(DecisionAction::FileUploaded, $by, null, $import, details: [['field' => 'file', 'old' => null, 'new' => $filename]]);
             $this->notify->tell($this->notify->office($office->id, Role::Supervisor), ':by uploaded a new file.', ['by' => $by->username ?? 'Command line'], route('imports.show', $import, absolute: false), $filename);
 
             return $import;
         });
+    }
+
+    /**
+     * Read the file again with separate code. One difference stops the import, and nothing of it is saved.
+     *
+     * @return array{records: int, values: int, unproven: int}
+     */
+    private function secondCheck(ManifestImport $import, string $contents): array
+    {
+        ['differences' => $differences] = $result = $this->check->run($import, $contents);
+
+        if ($differences) {
+            Log::error('The second check stopped an import.', ['office' => $import->office_id, 'file' => $import->stored_path, 'differences' => array_slice($differences, 0, 50)]);
+            $places = array_slice(array_values(array_unique(array_column($differences, 'place'))), 0, 5);
+
+            throw new ImportFailed(__('Nothing was saved. The second check of this file found :count differences between the file and what we read: :places. This is a mistake of the system, not of your file. Tell operations.', ['count' => count($differences), 'places' => implode(__(', '), array_map(SourceRef::label(...), $places))]));
+        }
+
+        return array_diff_key($result, ['differences' => true]);
     }
 
     /** The first three offices have their own parser. Every other office is read by its confirmed layout. */

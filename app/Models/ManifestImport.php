@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One uploaded file, which is an office's list. The stage is not fillable: only ListWorkflow moves a list. */
-#[Fillable(['office_id', 'file_layout_id', 'filename', 'sha256', 'stored_path', 'declared_total', 'skipped_lines', 'people_summary', 'assigned_to'])]
+#[Fillable(['office_id', 'file_layout_id', 'filename', 'sha256', 'stored_path', 'declared_total', 'skipped_lines', 'people_summary', 'second_check', 'assigned_to'])]
 class ManifestImport extends Model
 {
     use BelongsToOffice;
@@ -23,6 +23,7 @@ class ManifestImport extends Model
         'stage' => ListStage::class,
         'skipped_lines' => 'array',
         'people_summary' => 'array',
+        'second_check' => 'array',
     ];
 
     /**

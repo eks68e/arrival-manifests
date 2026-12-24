@@ -318,6 +318,8 @@ class RowCleaner
         if ($valid) {
             $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Two passports listed: used the only one valid on arrival');
             $row->correct('passport_expires', implode(', ', array_column($listed, 'old_expiry')), $chosen['expiry']['date'], 'Expiry date of the passport that is used');
+        } else {
+            $row->correct('passport_no', implode(', ', array_column($listed, 'old')), $chosen['number'], 'Several passports listed, none valid on arrival: kept the one that expires last');
         }
 
         return $chosen;
