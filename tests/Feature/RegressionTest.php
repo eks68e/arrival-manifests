@@ -6,6 +6,7 @@ use App\Models\ImportRecord;
 use App\Models\Pilgrim;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use Tests\TestCase;
  * When the new result is meant, write it down again and read the difference in git before committing:
  *   UPDATE_EXPECTED=1 php artisan test --filter=RegressionTest
  */
+#[Group('import')]
 class RegressionTest extends TestCase
 {
     use RefreshDatabase;

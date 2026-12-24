@@ -51,6 +51,12 @@
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
+        "regression:unit": "@php artisan test --testsuite=Unit",
+        "regression:import": "@php artisan test --group=import",
+        "regression:approval": "@php artisan test --group=approval",
+        "regression:access": "@php artisan test --group=access",
+        "regression:reports": "@php artisan test --group=reports",
+        "regression:complete": "@php artisan test",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

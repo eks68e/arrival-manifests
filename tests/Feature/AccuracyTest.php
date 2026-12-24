@@ -23,6 +23,7 @@ use Tests\Support\RandomFile;
 use Tests\TestCase;
 
 /** Files with a random layout and planted mistakes, and strange values. A wrong row may never be accepted silently. */
+#[\PHPUnit\Framework\Attributes\Group('import')]
 class AccuracyTest extends TestCase
 {
     use RefreshDatabase;

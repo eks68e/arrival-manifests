@@ -101,7 +101,14 @@ Behind the normal checks there is a second line of defence, tested in `tests/Fea
 - **One person can upload 10 files a minute.**
 - **Repeated queries and misspelt fields stop the page while developing.** A field that may not be set raises an error in production too, instead of being dropped silently.
 
-## Regression test
+## Regression tests
+
+| When | Command | What it runs |
+|---|---|---|
+| Unit: one function changed | `composer regression:unit` | reading and cleaning rules on their own, without a database (about 1 second) |
+| Partial: one part changed | `composer regression:import`, `:approval`, `:access` or `:reports` | everything that touches that part |
+| Complete: before a commit | `composer regression:complete` | all tests |
+
 
 `tests/Feature/RegressionTest.php` compares every value of the 567 records in the three files with `tests/fixtures/expected-records.json`. If a change to the code moves one value, it fails and names the row, the old value and the new one. When the new result is meant, write it down again and read the difference in git:
 

@@ -14,9 +14,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** A person the system refused changes only when the supervisor agrees. */
+#[Group('approval')]
 class RefusedPersonTest extends TestCase
 {
     use RefreshDatabase;

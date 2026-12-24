@@ -11,9 +11,11 @@ use App\Reports\ArrivalsReport;
 use App\Reports\QualityReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** The two reports: the numbers must add up, and nobody sees more than their own office. */
+#[Group('reports')]
 class ReportTest extends TestCase
 {
     use RefreshDatabase;

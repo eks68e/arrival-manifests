@@ -8,9 +8,11 @@ use App\Models\PasswordRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** A forgotten password: a stranger may ask, only an administrator answers, and nobody learns which accounts exist. */
+#[Group('access')]
 class PasswordRequestTest extends TestCase
 {
     use RefreshDatabase;

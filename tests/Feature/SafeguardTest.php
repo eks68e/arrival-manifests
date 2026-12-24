@@ -24,9 +24,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** The defences behind the normal checks: they matter only when other code has a mistake. */
+#[Group('access')]
 class SafeguardTest extends TestCase
 {
     use RefreshDatabase;

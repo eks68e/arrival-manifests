@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** The list of flights and the people on each. PermissionTest covers who may open them. */
+#[\PHPUnit\Framework\Attributes\Group('reports')]
 class FlightTest extends TestCase
 {
     use RefreshDatabase;

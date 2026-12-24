@@ -11,9 +11,11 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** Notices, messages and the password page. */
+#[Group('access')]
 class CommunicationTest extends TestCase
 {
     use RefreshDatabase;

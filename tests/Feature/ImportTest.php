@@ -11,9 +11,11 @@ use App\Models\Pilgrim;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** Runs against the three real files. The expected numbers were counted separately, not by this code. */
+#[Group('import')]
 class ImportTest extends TestCase
 {
     use RefreshDatabase;

@@ -15,9 +15,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
 /** Sends requests straight to the server, as someone would who ignores what the pages show. */
+#[Group('access')]
 class PermissionTest extends TestCase
 {
     use RefreshDatabase;

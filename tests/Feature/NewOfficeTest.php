@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** An office the code has never heard of: added on the site, its file read by columns a person confirmed. */
+#[\PHPUnit\Framework\Attributes\Group('import')]
 class NewOfficeTest extends TestCase
 {
     use RefreshDatabase;

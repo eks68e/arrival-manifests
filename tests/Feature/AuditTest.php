@@ -9,8 +9,10 @@ use App\Models\ImportRecord;
 use App\Models\Office;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('reports')]
 class AuditTest extends TestCase
 {
     use RefreshDatabase;
