@@ -67,9 +67,11 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - A list with open problems cannot move on. The office corrects each person or takes them off with a reason. A passport listed by two offices does not stop the office from sending its list, but it stops approval.
 - A person the system refused cannot be corrected or taken off directly. Data entry sends a request with the right values, the supervisor agrees (the change is made at once) or declines, and the answer goes back to data entry. A list cannot be sent to operations while such a request is unanswered, and a new file closes the requests about the old one.
 - Records can be edited only while the list is with the office. After approval data entry asks, the supervisor passes the request on or declines it, and operations agrees or declines. One record can be changed, or the whole list reopened, which then needs the full approval again.
-- More places in a group take the same three people at any stage of the list, because groups belong to operations: data entry asks on the page of the flight, the supervisor passes it on or declines, and operations agrees or declines. The people who waited only for a place are then confirmed at once. A request can only add places, because taking them away could leave confirmed people without one.
-- One more person needs no new file. Data entry opens the flight and adds the person (`app/Approval/PersonAdder.php`). While the list is with the office this happens at once and the supervisor gets a notice; on an approved list it is a request that the supervisor passes on and operations answers. The values pass the rules of a file, but a bad one is sent back at once. A full flight takes nobody, because one person too many would stop everybody in the group. A new file replaces people added by hand, so the site asks first.
-- A passport listed by two offices is settled by operations, the only role that sees both sides. Each office sees its own record and that "another office" listed the passport, without its name or data.
+- When more people are ready than a group has places, the first ones in the office's file are confirmed and the others wait (`ListReconciler::fillGroupsInFileOrder`). If somebody who waits should go first, the office asks the Hajj affairs office of their country and takes another person off. The next in the file then gets the place. The list cannot move on while somebody still waits.
+- More places in a group take the same three people at any stage of the list, because groups belong to operations: data entry asks on the page of the flight, the supervisor passes it on or declines, and operations agrees or declines. The page of the flight shows these three steps. The people who waited only for a place are then confirmed at once. A request can only add places, because taking them away could leave confirmed people without one.
+- One more person needs no new file. Data entry opens the flight and adds the person (`app/Approval/PersonAdder.php`). While the list is with the office this happens at once and the supervisor gets a notice; on an approved list it is a request that the supervisor passes on and operations answers. The values pass the rules of a file, but a bad one is sent back at once. A full flight takes nobody, because the new person would only wait for a place and stop the whole list. A new file replaces people added by hand, so the site asks first.
+- **A pilgrim on the lists of two offices** (`app/Approval/DisputeWatch.php`, `PilgrimClaims.php`, `DisputeDesk.php`): both offices and operations get a notice. Data entry of each office checks the details and sends a request with the reason and, if there is one, a document. The supervisor passes it on, and operations compares both sides and decides. The pilgrim waits until then, and operations can only choose an office whose request has arrived. Each office sees its own record and that "another office" listed the passport, without its name, data or request.
+- **An approved list can be changed until 24 hours before the flight arrives**, in Makkah time. After that nobody can ask, pass on or agree, and operations cannot take a person off it. Later flights of the same list stay open. We know when a flight arrives, not when it leaves.
 - Another office's new file can never change an approved list. The newcomer waits.
 - Every decision is in the `decisions` table: who, their role, when, what and why. The application refuses to change or delete one.
 
@@ -123,6 +125,12 @@ Behind the normal checks there is a second line of defence, tested in `tests/Fea
 UPDATE_EXPECTED=1 php artisan test --filter=RegressionTest
 ```
 
+## The passport rule
+
+A passport must be valid for at least six months after the day of arrival (`Group::PASSPORT_MONTHS`). An arrival on 24 April 2027 needs 24 October 2027 or later. Otherwise the person is refused, and data entry can ask the supervisor to enter a new passport. This is stricter than the brief, which asks for the day of arrival. In the three files it changes no result: the four refused passports had already expired before arrival.
+
+After a change of this rule, `php artisan manifests:apply-passport-rule` checks the lists that are already in the database. It leaves approved lists alone and names them.
+
 ## Second check of every file
 
 After an import and before it is final, `app/Checking/SecondCheck.php` reads the file again with separate code and compares it with what was saved. **One difference stops the import and nothing is saved.** It asks:
@@ -130,7 +138,7 @@ After an import and before it is final, `app/Checking/SecondCheck.php` reads the
 - Is every line of the file either a person or listed as "not a person", once?
 - Does every saved value say the same as its cell?
 - Is every change noted, and does every missing value have a reason?
-- Does everyone who is confirmed keep the rules: all values there, passport valid on arrival, no group overfull, nobody counted twice?
+- Does everyone who is confirmed keep the rules: all values there, passport valid for six months after arrival, no group overfull, the places given to the first in the file, nobody counted twice?
 
 It uses no code of `app/Importing`, because the same mistake twice would look like an agreement. A nationality it cannot recognise is counted as "cannot be told" and shown, not passed as right. It cannot find a wrong value that the office itself wrote and that looks normal, such as a birth date that is one year off.
 

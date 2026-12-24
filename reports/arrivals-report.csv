@@ -1,7 +1,7 @@
 ﻿"Arrival day (Makkah)",Time,"Office code",Office,Flight,Airport,Group,Places,"Confirmed and approved","Waiting for approval","Waiting for a person",Refused
 2027-04-24,14:20,NHO,"Nusantara Hajj Office",GA980,JED,NHO-G1,48,0,43,4,0
 2027-04-26,02:30,IHS,"Indus Hajj Services",PK741,JED,IHS-G1,47,0,40,5,0
-2027-04-27,09:05,NHO,"Nusantara Hajj Office",GA982,MED,NHO-G2,45,0,0,48,0
+2027-04-27,09:05,NHO,"Nusantara Hajj Office",GA982,MED,NHO-G2,45,0,45,3,0
 2027-04-28,00:40,APO,"Anatolia Pilgrims Office",TK5102,JED,APO-G1,45,0,36,4,0
 2027-04-29,14:30,IHS,"Indus Hajj Services",PK743,MED,IHS-G2,44,0,37,2,0
 2027-05-01,22:45,NHO,"Nusantara Hajj Office",GA984,JED,NHO-G3,50,0,37,4,2
@@ -12,4 +12,4 @@
 2027-05-06,11:55,IHS,"Indus Hajj Services",PK747,JED,IHS-G4,46,0,40,4,0
 2027-05-08,08:00,APO,"Anatolia Pilgrims Office",TK5108,JED,APO-G4,46,0,44,1,0
 "No flight yet: the group is not known",,,,,,,,0,0,4,0
-Total,,,,,,,564,0,451,90,4
+Total,,,,,,,564,0,496,45,4
