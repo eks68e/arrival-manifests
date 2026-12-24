@@ -42,7 +42,7 @@ Each record has one state: **accepted, fixed, waiting, refused, repeated** or **
 | Is 03/04/1990 in March or April? | Read it only if other dates in the same file prove the order. Otherwise ask | A guess gives a wrong date that looks right |
 | Letter O in a passport number? | Make it a zero only if another row proves the number. Otherwise ask | The passport is the identity |
 | 48 people ready for 45 places? | The first 45 in the office's file are confirmed, 3 wait. The office can give a place to somebody else | We have no other rule for who goes first, and 45 people should not wait for 3 |
-| How long must a passport be valid? | **Six months after arrival**, stricter than rule 3. Otherwise refused | Nobody should be stuck here. The three files give the same result |
+| How long must a passport be valid? | **Four months after arrival**, stricter than rule 3. Under six months: accepted with a warning | Nobody should be stuck here. The three files give the same result |
 | Bad mobile number? | Left empty and recorded. The person is not stopped | The mobile is optional |
 | Who counts as arriving? | Only people **on an approved list**. Others have their own columns | Buses and rooms need numbers that no longer move |
 | Until when may a list change? | 24 hours before arrival. We do not have departure times | Airport, buses and rooms need a list that stands still |
@@ -52,7 +52,7 @@ Each record has one state: **accepted, fixed, waiting, refused, repeated** or **
 
 **Questions for the business**
 
-1. We ask for six months on the passport. Is that right for every nationality?
+1. We refuse a passport that ends within four months after arrival, and warn under six. Is that right for every nationality?
 2. If two offices claim a pilgrim, which proof is strongest: a contract, a payment, the pilgrim's own word?
 3. Can you send us departure times, so that the 24 hours count from the start of the flight?
 4. What happens in the last 24 hours if somebody is ill or misses the flight?

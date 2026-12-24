@@ -29,10 +29,10 @@ NHO,"Nusantara Hajj Office","Waiting for a person","Birth date is not possible",
 NHO,"Nusantara Hajj Office","Waiting for a person","Group does not exist for this office","Group ""NHO-G9"" is not in the operations list. Its flight GA984 belongs to NHO-G3: is that the right group?",,4,"Lines 120, 134, 151, 152"
 NHO,"Nusantara Hajj Office","Waiting for a person","Group has more people than places","NHO-G2 has 45 places and 48 people are ready. The first ones in the file got the places. If this person should go first, ask the Hajj affairs office of their country, then take somebody else off.",,3,"Lines 102, 103, 104"
 NHO,"Nusantara Hajj Office","Waiting for a person","Passport number is missing","No passport number was given.",,3,"Lines 40, 137, 148"
-NHO,"Nusantara Hajj Office",Refused,"Passport expires less than six months after arrival","The passport expires on 2026-07-06. It must be valid until 2027-11-01 or later: 6 months after arrival on 2027-05-01.",,1,"Lines 123"
-NHO,"Nusantara Hajj Office",Refused,"Passport expires less than six months after arrival","The passport expires on 2025-01-15. It must be valid until 2027-11-01 or later: 6 months after arrival on 2027-05-01.",,1,"Lines 125"
-NHO,"Nusantara Hajj Office",Refused,"Passport expires less than six months after arrival","The passport expires on 2026-08-23. It must be valid until 2027-11-04 or later: 6 months after arrival on 2027-05-04.",,1,"Lines 163"
-NHO,"Nusantara Hajj Office",Refused,"Passport expires less than six months after arrival","The passport expires on 2026-12-03. It must be valid until 2027-11-04 or later: 6 months after arrival on 2027-05-04.",,1,"Lines 164"
+NHO,"Nusantara Hajj Office",Refused,"Passport not valid long enough after arrival","The passport expires on 2026-07-06. It must be valid until 2027-09-01 or later: 4 months after arrival on 2027-05-01.",,1,"Lines 123"
+NHO,"Nusantara Hajj Office",Refused,"Passport not valid long enough after arrival","The passport expires on 2025-01-15. It must be valid until 2027-09-01 or later: 4 months after arrival on 2027-05-01.",,1,"Lines 125"
+NHO,"Nusantara Hajj Office",Refused,"Passport not valid long enough after arrival","The passport expires on 2026-08-23. It must be valid until 2027-09-04 or later: 4 months after arrival on 2027-05-04.",,1,"Lines 163"
+NHO,"Nusantara Hajj Office",Refused,"Passport not valid long enough after arrival","The passport expires on 2026-12-03. It must be valid until 2027-09-04 or later: 4 months after arrival on 2027-05-04.",,1,"Lines 164"
 NHO,"Nusantara Hajj Office","Repeated row","Same person as Line 4",,,1,"Lines 38"
 NHO,"Nusantara Hajj Office","Repeated row","Same person as Line 60",,,1,"Lines 83"
 NHO,"Nusantara Hajj Office","Repeated row","Same person as Line 93",,,1,"Lines 95"
@@ -102,7 +102,7 @@ APO,"Anatolia Pilgrims Office",Now,"Waiting for a person",,,17,
 APO,"Anatolia Pilgrims Office",Now,Refused,,,0,
 APO,"Anatolia Pilgrims Office",Now,"Repeated row",,,3,
 APO,"Anatolia Pilgrims Office",Now,"Taken off the list",,,0,
-APO,"Anatolia Pilgrims Office","Corrected by the system",Passport,"Two passports listed: used the only one valid for six months after arrival","U81262488, U86486245 > U86486245",4,"APO-001234, APO-001322, APO-001339, APO-001347"
+APO,"Anatolia Pilgrims Office","Corrected by the system",Passport,"Two passports listed: used the only one valid long enough after arrival","U81262488, U86486245 > U86486245",4,"APO-001234, APO-001322, APO-001339, APO-001347"
 APO,"Anatolia Pilgrims Office","Corrected by the system","Passport expiry","Expiry date of the passport that is used","2023-01-05, 2028-06-13 > 2028-06-13",4,"APO-001234, APO-001322, APO-001339, APO-001347"
 APO,"Anatolia Pilgrims Office","Corrected by the system","Birth date","Unix timestamp converted to a date","'-96076800 > 1966-12-16",18,"APO-001205, APO-001207, APO-001217, APO-001219, APO-001232, APO-001238, APO-001242, APO-001254, APO-001271, APO-001294, APO-001307, APO-001325, APO-001340, APO-001348, APO-001356, APO-001365, APO-001367, APO-001375"
 APO,"Anatolia Pilgrims Office","Format only",Passport,"Spaces removed and letters made capital","u25546819 > U25546819",3,"APO-001380, APO-001382, APO-001381"

@@ -2,7 +2,7 @@
 
 Imports the pilgrim lists that Hajj offices send, cleans them, and shows what arrived, what the system changed and why.
 
-**Built so far:** Part 1, the import, Part 2, people, permissions and approval, and Part 3, the two reports.
+**What is here:** Part 1, the import, Part 2, people, permissions and approval, and Part 3, the two reports.
 
 The data model, the decisions and what changes at a larger size are in [`DESIGN.md`](DESIGN.md).
 
@@ -14,6 +14,7 @@ Needs PHP 8.4 or newer with the `intl`, `iconv` and `pdo_sqlite` extensions, and
 composer install
 cp .env.example .env
 php artisan key:generate
+php -r "touch('database/database.sqlite');"
 php artisan migrate --seed
 php artisan serve
 ```
@@ -127,9 +128,13 @@ UPDATE_EXPECTED=1 php artisan test --filter=RegressionTest
 
 ## The passport rule
 
-A passport must be valid for at least six months after the day of arrival (`Group::PASSPORT_MONTHS`). An arrival on 24 April 2027 needs 24 October 2027 or later. Otherwise the person is refused, and data entry can ask the supervisor to enter a new passport. This is stricter than the brief, which asks for the day of arrival. In the three files it changes no result: the four refused passports had already expired before arrival.
+A passport must be valid for at least four months after the day of arrival (`Group::PASSPORT_MONTHS`). An arrival on 24 April 2027 needs 24 August 2027 or later. Otherwise the person is refused, and data entry can ask the supervisor to enter a new passport.
 
-After a change of this rule, `php artisan manifests:apply-passport-rule` checks the lists that are already in the database. It leaves approved lists alone and names them.
+From four months to less than six (`Group::PASSPORT_WARNING_MONTHS`) the person is accepted with a warning, on the pages of the person, the list, the flight and the data quality report. The warning is worked out from the date and is not an open problem, so it never stops a list.
+
+The four months are stricter than the brief, which asks for the day of arrival. In the three files they change no result: the four refused passports had already expired before arrival.
+
+To change the rule, change the number in `Group` and in `app/Checking/SecondCheck.php`, which checks it with its own code. After that, `php artisan manifests:apply-passport-rule` checks the lists that are already in the database. It leaves approved lists alone and names them.
 
 ## Second check of every file
 
@@ -138,11 +143,11 @@ After an import and before it is final, `app/Checking/SecondCheck.php` reads the
 - Is every line of the file either a person or listed as "not a person", once?
 - Does every saved value say the same as its cell?
 - Is every change noted, and does every missing value have a reason?
-- Does everyone who is confirmed keep the rules: all values there, passport valid for six months after arrival, no group overfull, the places given to the first in the file, nobody counted twice?
+- Does everyone who is confirmed keep the rules: all values there, passport valid for four months after arrival, no group overfull, the places given to the first in the file, nobody counted twice?
 
 It uses no code of `app/Importing`, because the same mistake twice would look like an agreement. A nationality it cannot recognise is counted as "cannot be told" and shown, not passed as right. It cannot find a wrong value that the office itself wrote and that looks normal, such as a birth date that is one year off.
 
-`php artisan manifests:check` does the same for the current lists at any time and changes nothing. `tests/Feature/SecondCheckTest.php` plants 23 kinds of mistakes, and each one must be found.
+`php artisan manifests:check` does the same for the current lists at any time and changes nothing. `tests/Feature/SecondCheckTest.php` plants 24 kinds of mistakes, and each one must be found.
 
 ## Accuracy test
 
