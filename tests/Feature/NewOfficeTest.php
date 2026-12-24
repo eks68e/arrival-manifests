@@ -78,6 +78,19 @@ class NewOfficeTest extends TestCase
         $this->upload(str_replace('PP No.', 'Document', $this->sample('manifest')))->assertRedirect(route('imports.columns'));
     }
 
+    public function test_a_file_without_a_table_is_refused_and_not_kept(): void
+    {
+        $this->newOffice();
+
+        foreach ([" \n", "\n\n\n", 'only words', "\x00\x01\x02"] as $contents) {
+            $this->upload($contents);
+            $this->get(route('imports.columns'))->assertRedirect(route('imports.index'))->assertSessionHasErrors('file');
+            Storage::assertMissing('waiting/'.$this->user('mho-entry')->id);
+        }
+        $this->get(route('imports.index'))->assertOk();
+        $this->assertSame(0, ManifestImport::count());
+    }
+
     public function test_a_wrong_or_missing_column_is_not_accepted(): void
     {
         $this->newOffice();

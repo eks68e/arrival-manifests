@@ -20,7 +20,7 @@ Open the address it prints and log in. Upload the files from `data/` as the data
 
 ## Logins
 
-`php artisan migrate --seed` creates these demo accounts. They all use the password `manifest-demo-2027`. They are never created when `APP_ENV=production`.
+`php artisan migrate --seed` creates these demo accounts. They all use the password `123456789a`. They are never created when `APP_ENV=production`.
 
 | Role | Username |
 |---|---|

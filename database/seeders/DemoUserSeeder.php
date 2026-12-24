@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 /** One login for each role, for trying the site. Never created in production. */
 class DemoUserSeeder extends Seeder
 {
-    public const PASSWORD = 'manifest-demo-2027';
+    public const PASSWORD = '123456789a';
 
     /** The name used for the staff of each center. */
     private const NAMES = ['NHO' => 'Eyad', 'IHS' => 'Elyas', 'APO' => 'Omar'];

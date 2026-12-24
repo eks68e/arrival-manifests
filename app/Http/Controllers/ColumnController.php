@@ -33,8 +33,17 @@ class ColumnController extends Controller
             return redirect()->route('imports.index');
         }
 
+        try {
+            $guess = $guesser->guess($contents, $request->user()->office->groups()->pluck('code')->all());
+        } catch (ImportFailed $e) {
+            // Without a table there is nothing to confirm. Keeping the file would show this error at every visit.
+            $this->forget($request);
+
+            return redirect()->route('imports.index')->withErrors(['file' => $e->getMessage()]);
+        }
+
         return view('imports.columns', [
-            'guess' => $guesser->guess($contents, $request->user()->office->groups()->pluck('code')->all()),
+            'guess' => $guess,
             'filename' => $request->session()->get('waiting_file.name'),
             'labels' => FileLayout::labels(),
         ]);
@@ -71,10 +80,15 @@ class ColumnController extends Controller
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
         }
 
-        Storage::delete(self::path($request->user()));
-        $request->session()->forget('waiting_file');
+        $this->forget($request);
 
         return redirect()->route('imports.show', $import)->with('message', __('The file was imported. The next file with the same columns is read without asking.'));
+    }
+
+    private function forget(Request $request): void
+    {
+        Storage::delete(self::path($request->user()));
+        $request->session()->forget('waiting_file');
     }
 
     private function waiting(Request $request): ?string

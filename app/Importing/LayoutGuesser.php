@@ -14,7 +14,7 @@ class LayoutGuesser
     /** Our field => titles we know. Capitals, dots and the Arabic forms of alef do not matter. */
     private const TITLES = [
         'passport_no' => ['passport', 'passport no', 'passport number', 'passport num', 'pp no', 'pp number', 'pp', 'pport no', 'travel document no', 'رقم الجواز', 'رقم جواز السفر', 'الجواز', 'جواز السفر', 'no paspor', 'nomor paspor', 'no pasport', 'pasaport no'],
-        'name' => ['name', 'full name', 'pilgrim name', 'name of pilgrim', 'pilgrim', 'passenger name', 'name in english', 'english name', 'name en', 'name as in passport', 'الاسم', 'الاسم الكامل', 'اسم الحاج', 'الاسم بالإنجليزية', 'الاسم بالانجليزي', 'nama', 'nama penuh', 'nama lengkap', 'ad soyad'],
+        'name' => ['name', 'full name', 'pilgrim name', 'name of pilgrim', 'pilgrim', 'passenger name', 'passenger', 'traveller', 'traveler', 'traveller name', 'traveler name', 'name in english', 'english name', 'name en', 'name as in passport', 'الاسم', 'الاسم الكامل', 'اسم الحاج', 'الاسم بالإنجليزية', 'الاسم بالانجليزي', 'nama', 'nama penuh', 'nama lengkap', 'ad soyad'],
         'name_ar' => ['arabic name', 'name in arabic', 'name ar', 'name arabic', 'الاسم بالعربية', 'الاسم بالعربي', 'الاسم العربي'],
         'sex' => ['sex', 'gender', 'm f', 'الجنس', 'النوع', 'jantina', 'jenis kelamin', 'cinsiyet'],
         'birth_date' => ['birth date', 'date of birth', 'dob', 'd o b', 'birthdate', 'birthday', 'born', 'تاريخ الميلاد', 'الميلاد', 'tarikh lahir', 'tanggal lahir', 'dogum tarihi'],
