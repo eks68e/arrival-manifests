@@ -5,10 +5,11 @@ namespace App\Models;
 use App\Enums\ChangeKind;
 use App\Enums\ListStage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['office_id', 'import_record_id', 'kind', 'changes', 'reason', 'status', 'requested_by'])]
+#[Fillable(['office_id', 'import_record_id', 'group_id', 'kind', 'changes', 'reason', 'status', 'requested_by'])]
 class ChangeRequest extends Model
 {
     use BelongsToOffice;
@@ -47,6 +48,26 @@ class ChangeRequest extends Model
     }
 
     /**
+     * The group that needs more places. Empty for every other request.
+     *
+     * @return BelongsTo<Group, $this>
+     */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
+    }
+
+    /**
+     * Requests that change the list itself. One for more places stays valid when the office sends a new file.
+     *
+     * @param  Builder<ChangeRequest>  $query
+     */
+    public function scopeAboutTheList(Builder $query): void
+    {
+        $query->where('kind', '!=', ChangeKind::Places);
+    }
+
+    /**
      * The data entry person who asked.
      *
      * @return BelongsTo<User, $this>
@@ -76,10 +97,10 @@ class ChangeRequest extends Model
         return $this->belongsTo(User::class, 'answered_by');
     }
 
-    /** Only an approved list needs operations. A refused person on an open list is settled in the office. */
+    /** Places belong to operations, and so does an approved list. A refused person on an open list is settled in the office. */
     public function needsOperations(): bool
     {
-        return $this->import->stage === ListStage::Approved;
+        return $this->kind === ChangeKind::Places || $this->import->stage === ListStage::Approved;
     }
 
     /** Who has to act now, in the language of the reader. */

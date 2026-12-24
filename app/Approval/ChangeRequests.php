@@ -7,7 +7,9 @@ use App\Enums\DecisionAction;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
+use App\Importing\ListReconciler;
 use App\Models\ChangeRequest;
+use App\Models\Group;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\User;
@@ -19,12 +21,15 @@ use Illuminate\Support\Facades\DB;
  *
  * An approved list takes three people: data entry asks, the supervisor passes it on, and operations agrees.
  * A person the system refused, on a list that is not approved yet, takes two: data entry asks and the supervisor
- * answers. Either way the answer goes back to data entry.
+ * answers. More places in a group always take three people, because groups belong to operations. Either way the
+ * answer goes back to data entry.
  */
 class ChangeRequests
 {
     public function __construct(
         private readonly RecordCorrector $corrector,
+        private readonly PersonAdder $adder,
+        private readonly ListReconciler $reconciler,
         private readonly DecisionLog $log,
         private readonly Notifier $notify,
     ) {}
@@ -55,14 +60,71 @@ class ChangeRequests
         return $this->ask(ChangeKind::Reopen, $list, null, $by, $reason);
     }
 
+    /**
+     * Data entry asks for more places in a group, at any stage of the list. groups.csv belongs to operations,
+     * so the supervisor can only pass this on.
+     */
+    public function askForPlaces(Group $group, int $places, User $by, string $reason): ChangeRequest
+    {
+        return DB::transaction(function () use ($group, $places, $by, $reason) {
+            $group = Group::whereKey($group->id)->lockForUpdate()->firstOrFail();
+            $list = $group->office->currentImport()->first() ?? throw new NotAllowedNow(__('Upload the list of your office first.'));
+            $this->assertMorePlaces($group, $places);
+
+            if (ChangeRequest::where('group_id', $group->id)->where('kind', ChangeKind::Places)->whereIn('status', ChangeRequest::UNANSWERED)->exists()) {
+                throw new NotAllowedNow(__('A request about this is already waiting for an answer.'));
+            }
+
+            $request = $list->changeRequests()->create([
+                'office_id' => $group->office_id, 'group_id' => $group->id, 'kind' => ChangeKind::Places, 'changes' => ['capacity' => $places],
+                'reason' => $reason, 'status' => ChangeRequest::WITH_SUPERVISOR, 'requested_by' => $by->id,
+            ]);
+            $this->log->record(DecisionAction::ChangeRequested, $by, $reason, $list, details: $this->details($request));
+            $this->notify->tell($this->notify->office($group->office_id, Role::Supervisor), ':by asks for more places on flight :flight.', ['by' => $by->username, 'flight' => $group->flight_no], $this->url(), $reason);
+
+            return $request;
+        });
+    }
+
+    /**
+     * Data entry asks to add a person to an approved list. Until approval PersonAdder adds the person directly.
+     *
+     * @param  array<string, ?string>  $input
+     */
+    public function askToAdd(Group $group, array $input, User $by, string $reason): ChangeRequest
+    {
+        return DB::transaction(function () use ($group, $input, $by, $reason) {
+            $list = $this->adder->listOf($group);
+            $this->assertApproved($list);
+            $values = array_intersect_key($this->adder->check($list, $group, $input)->values, array_flip(PersonAdder::FIELDS));
+
+            if ($list->changeRequests()->where('kind', ChangeKind::Add)->whereIn('status', ChangeRequest::UNANSWERED)->where('changes->passport_no', $values['passport_no'])->exists()) {
+                throw new NotAllowedNow(__('A request about this is already waiting for an answer.'));
+            }
+
+            $request = $list->changeRequests()->create([
+                'office_id' => $group->office_id, 'group_id' => $group->id, 'kind' => ChangeKind::Add, 'changes' => $values,
+                'reason' => $reason, 'status' => ChangeRequest::WITH_SUPERVISOR, 'requested_by' => $by->id,
+            ]);
+            $this->log->record(DecisionAction::ChangeRequested, $by, $reason, $list, details: $this->details($request));
+            $this->notify->tell($this->notify->office($group->office_id, Role::Supervisor), ':by asks to add a pilgrim to flight :flight.', ['by' => $by->username, 'flight' => $group->flight_no], $this->url(), $reason);
+
+            return $request;
+        });
+    }
+
     /** The supervisor supports the request and sends it to operations. */
     public function forward(ChangeRequest $request, User $by, string $reason): void
     {
         DB::transaction(function () use ($request, $by, $reason) {
             $this->move($request, ChangeRequest::WITH_SUPERVISOR, ['status' => ChangeRequest::OPEN, 'forwarded_by' => $by->id, 'forward_reason' => $reason, 'forwarded_at' => now()]);
-            $this->assertApproved($request->import);
-            $this->log->record(DecisionAction::ChangeForwarded, $by, $reason, $request->import, $request->record);
-            $this->notify->tell($this->notify->everyone(Role::Reviewer), ':by (:office) asks for a change to an approved list.', ['by' => $by->username, 'office' => $request->office->name], $this->url(), $reason);
+            $this->assertStillPossible($request);
+            $this->log->record(DecisionAction::ChangeForwarded, $by, $reason, $request->import, $request->record, $this->details($request));
+            $this->notify->tell($this->notify->everyone(Role::Reviewer), match ($request->kind) {
+                ChangeKind::Places => ':by (:office) asks for more places on flight :flight.',
+                ChangeKind::Add => ':by (:office) asks to add a pilgrim to flight :flight.',
+                default => ':by (:office) asks for a change to an approved list.',
+            }, ['by' => $by->username, 'office' => $request->office->name, 'flight' => $request->group?->flight_no], $this->url(), $reason);
             $this->notify->tell(collect([$request->requester]), ':by passed your change request to operations.', ['by' => $by->username], $this->url(), $reason);
         });
     }
@@ -72,6 +134,10 @@ class ChangeRequests
     {
         DB::transaction(function () use ($request, $by, $reason) {
             $list = $request->import()->lockForUpdate()->firstOrFail();
+
+            if ($request->kind === ChangeKind::Places) {
+                throw new NotAllowedNow(__('Only operations can add places. Pass the request on.'));
+            }
 
             if (! $list->is_current || ! $list->stage->isInOffice()) {
                 throw new NotAllowedNow(__('The supervisor can agree only while the list is in the office. The stage of the list is: :stage.', ['stage' => $list->stage->label()]));
@@ -98,7 +164,7 @@ class ChangeRequests
     {
         DB::transaction(function () use ($request, $by, $reason) {
             $this->answer($request, ChangeRequest::OPEN, ChangeRequest::AGREED, $by, $reason);
-            $this->assertApproved($request->import);
+            $this->assertStillPossible($request);
             $this->apply($request, $by, $reason);
 
             $this->tellOffice($request, $request->kind === ChangeKind::Reopen
@@ -120,14 +186,43 @@ class ChangeRequests
     /** Record who agreed and make the change that was asked for. The values are checked again: the record may have changed since. */
     private function apply(ChangeRequest $request, User $by, string $reason): void
     {
+        if ($request->kind === ChangeKind::Add) {
+            $record = $this->adder->insert($request->import, $request->group, $request->changes);
+            $request->forceFill(['import_record_id' => $record->id])->save();
+            $this->log->record(DecisionAction::ChangeAgreed, $by, $reason, $request->import, $record, $this->details($request));
+
+            return;
+        }
+
         $record = $request->record;
-        $details = $record && $request->changes ? $this->corrector->details($record, $request->changes) : [];
-        $decision = $this->log->record(DecisionAction::ChangeAgreed, $by, $reason, $request->import, $record, $details);
+        $decision = $this->log->record(DecisionAction::ChangeAgreed, $by, $reason, $request->import, $record, $this->details($request));
 
         match ($request->kind) {
             ChangeKind::Correct => $this->corrector->applyCorrection($record, $this->corrector->changes($record, $request->changes), $decision),
             ChangeKind::Remove => $this->corrector->applyRemoval($record, $request->reason),
             ChangeKind::Reopen => $this->reopen($request, $by),
+            ChangeKind::Places => $this->addPlaces($request),
+        };
+    }
+
+    /** The people who waited only for a place are confirmed at once, in the list the office has now. */
+    private function addPlaces(ChangeRequest $request): void
+    {
+        $request->group->update(['capacity' => $request->changes['capacity']]);
+        $this->reconciler->run($request->office->currentImport()->firstOrFail());
+    }
+
+    /** @return list<array{field: string, old: mixed, new: mixed}> what was asked for, next to the value now */
+    private function details(ChangeRequest $request): array
+    {
+        return match (true) {
+            $request->kind === ChangeKind::Add => $this->adder->details($request->group, $request->changes),
+            $request->kind === ChangeKind::Places => [
+                ['field' => 'group', 'old' => null, 'new' => $request->group->code],
+                ['field' => 'capacity', 'old' => (string) $request->group->capacity, 'new' => (string) $request->changes['capacity']],
+            ],
+            $request->record && $request->changes => $this->corrector->details($request->record, $request->changes),
+            default => [],
         };
     }
 
@@ -146,7 +241,7 @@ class ChangeRequests
                 $this->assertApproved($list);
             }
 
-            if ($list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->where('import_record_id', $record?->id)->exists()) {
+            if ($list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->where('import_record_id', $record?->id)->when(! $record, fn ($query) => $query->where('kind', $kind))->exists()) {
                 throw new NotAllowedNow(__('A request about this is already waiting for an answer.'));
             }
 
@@ -163,6 +258,20 @@ class ChangeRequests
                 'requested_by' => $by->id,
             ]);
         });
+    }
+
+    /** Things may have changed since the request was made. */
+    private function assertStillPossible(ChangeRequest $request): void
+    {
+        $request->kind === ChangeKind::Places ? $this->assertMorePlaces($request->group, (int) $request->changes['capacity']) : $this->assertApproved($request->import);
+    }
+
+    /** Taking places away could leave confirmed people without one, so a request can only add. */
+    private function assertMorePlaces(Group $group, int $places): void
+    {
+        if ($places <= $group->capacity) {
+            throw new NotAllowedNow(__('Group :group already has :count places. Ask for more than that.', ['group' => $group->code, 'count' => $group->capacity]));
+        }
     }
 
     /** Before approval the office corrects the list itself. Only a refused person needs a request then. */
@@ -226,7 +335,7 @@ class ChangeRequests
     {
         $request->import->forceFill(['stage' => ListStage::Returned])->save();
 
-        foreach ($request->import->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->get() as $other) {
+        foreach ($request->import->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->get() as $other) {
             $reason = 'The whole list was reopened, so the office can make this change itself.';
             $this->answer($other, $other->status, ChangeRequest::DECLINED, $by, $reason);
             $this->log->record(DecisionAction::ChangeDeclined, $by, $reason, $other->import, $other->record);

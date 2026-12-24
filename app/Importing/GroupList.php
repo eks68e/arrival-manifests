@@ -16,6 +16,8 @@ class GroupList
 {
     public const COLUMNS = ['group_code', 'office_code', 'capacity', 'flight_no', 'arrival_makkah_time', 'airport'];
 
+    public const MOST_PLACES = 1000;
+
     public function __construct(private readonly DecisionLog $log, private readonly Notifier $notify) {}
 
     /**
@@ -97,7 +99,7 @@ class GroupList
         $row = ['group_code' => mb_strtoupper((string) $row['group_code']), 'flight_no' => mb_strtoupper(preg_replace('/\s+/', '', (string) $row['flight_no'])), 'airport' => mb_strtoupper((string) $row['airport'])] + $row;
         $check = Validator::make($row, [
             'group_code' => ['required', 'regex:/^[A-Z0-9][A-Z0-9-]{1,19}$/'],
-            'capacity' => ['required', 'integer', 'between:1,1000'],
+            'capacity' => ['required', 'integer', 'between:1,'.self::MOST_PLACES],
             'flight_no' => ['required', 'regex:/^[A-Z0-9]{3,8}$/'],
             'arrival_makkah_time' => ['required', 'date_format:Y-m-d H:i'],
             'airport' => ['required', 'regex:/^[A-Z]{3}$/'],

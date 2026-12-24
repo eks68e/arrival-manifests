@@ -67,7 +67,7 @@ class ManifestImporter
             $this->workflow->assertEditable($current);
 
             if (! $replaceManualWork && $this->hasManualWork($current)) {
-                throw new ImportFailed(__('People have corrected or taken off records in the current list. A new file replaces that work. Tick the box to confirm.'));
+                throw new ImportFailed(__('People have corrected, added or taken off records in the current list. A new file replaces that work. Tick the box to confirm.'));
             }
         }
 
@@ -143,11 +143,11 @@ class ManifestImporter
         return Group::where('office_id', $list->office_id)->whereIn('code', $unknown->filter()->unique())->exists();
     }
 
-    /** True when people already corrected or removed records, which a new file would replace. */
+    /** True when people already corrected, added or removed records, which a new file would replace. */
     public function hasManualWork(ManifestImport $list): bool
     {
-        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists()
-            || $list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->exists();
+        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhere('is_added', true)->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists()
+            || $list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->exists();
     }
 
     /** A request about a row of the old file can no longer be carried out, so it may not keep waiting for the supervisor. */
@@ -155,7 +155,7 @@ class ManifestImporter
     {
         $reason = 'A new file replaced the list this request was about.';
 
-        foreach ($list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->with('record')->get() as $request) {
+        foreach ($list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->with('record')->get() as $request) {
             $request->forceFill(['status' => ChangeRequest::DECLINED, 'answered_by' => $by?->id, 'answer_reason' => $reason, 'answered_at' => now()])->save();
             $this->log->record(DecisionAction::ChangeDeclined, $by, $reason, $list, $request->record);
         }
@@ -168,9 +168,34 @@ class ManifestImporter
      */
     public function sourceOf(ImportRecord $record): array
     {
+        if ($record->is_added) {
+            return [$this->cleanerFor($record->office, new ParsedFile([])), $this->typedRow($record->raw, $record->source_ref)];
+        }
+
         $file = self::parserFor($record->office, $record->import->layout)->parse(Storage::get($record->import->stored_path));
 
         return [$this->cleanerFor($record->office, $file), $file->rows[$record->position - 1]];
+    }
+
+    /**
+     * Clean what somebody typed for a new person.
+     *
+     * @param  array<string, ?string>  $values  under our own names
+     */
+    public function cleanTyped(Office $office, array $values): CleanRow
+    {
+        return $this->cleanOne($this->cleanerFor($office, new ParsedFile([])), $this->typedRow($values));
+    }
+
+    /** @param array<string, ?string> $values */
+    private function typedRow(array $values, string $ref = ''): ParsedRow
+    {
+        $fields = [];
+        foreach (['name', 'name_ar', 'sex', 'birth_date', 'nationality', 'mobile', 'group'] as $field) {
+            $fields[$field] = $values[$field] ?? null;
+        }
+
+        return new ParsedRow($ref, $values, $fields, [['number' => $values['passport_no'] ?? null, 'expires' => $values['passport_expires'] ?? null]]);
     }
 
     /** Clean a single row with the same rules as a whole file, for a correction by hand. */

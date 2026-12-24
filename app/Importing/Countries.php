@@ -5,7 +5,7 @@ namespace App\Importing;
 /** The ways offices write a nationality. A spelling that is not here is asked, never guessed. */
 class Countries
 {
-    /** ISO code => every known spelling, in small letters. */
+    /** ISO code => every known spelling, in small letters. The last four are always: country, person, and both in Arabic. */
     private const SPELLINGS = [
         'IDN' => ['id', 'indonesia', 'indonesian', 'إندونيسيا', 'إندونيسي'],
         'PAK' => ['pk', 'pakistan', 'pakistani', 'باكستان', 'باكستاني'],
@@ -46,6 +46,16 @@ class Countries
         'DEU' => ['de', 'germany', 'german', 'ألمانيا', 'ألماني'],
         'USA' => ['us', 'united states', 'american', 'أمريكا', 'أمريكي'],
     ];
+
+    /** @return array<string, string> code => the country in the reader's language, sorted for a list to choose from */
+    public static function names(): array
+    {
+        $place = app()->getLocale() === 'ar' ? -2 : -4;
+        $names = array_map(fn (array $spellings) => mb_convert_case(array_slice($spellings, $place, 1)[0], MB_CASE_TITLE), self::SPELLINGS);
+        asort($names);
+
+        return $names;
+    }
 
     /** The 3-letter code of a spelling, or null when it is not known. */
     public static function code(mixed $value): ?string

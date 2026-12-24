@@ -3,9 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Approval\ChangeRequests;
+use App\Approval\PersonAdder;
 use App\Approval\RecordCorrector;
+use App\Audit\RecordAudit;
+use App\Enums\ListStage;
+use App\Importing\Countries;
 use App\Models\ChangeRequest;
 use App\Models\Decision;
+use App\Models\Group;
 use App\Models\ImportRecord;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +31,44 @@ class RecordController extends Controller
             'current' => $corrector->current($record),
             'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('import_record_id', $record->id)->latest('id')->get(),
         ]);
+    }
+
+    /** The form for one more person on a flight. */
+    public function create(Group $group, PersonAdder $adder): View
+    {
+        Gate::authorize('addPeople', $group);
+        $list = $group->office->currentImport;
+
+        return view('records.create', [
+            'group' => $group,
+            'list' => $list,
+            'approved' => $list?->stage === ListStage::Approved,
+            'hasPlace' => $adder->hasPlace($group),
+        ]);
+    }
+
+    /** Add the person at once, or ask for it when the list is approved. */
+    public function store(Request $request, Group $group, PersonAdder $adder, ChangeRequests $requests): RedirectResponse
+    {
+        Gate::authorize('addPeople', $group);
+        $rules = array_intersect_key($this->rules($group->office_id), array_flip(PersonAdder::FIELDS));
+        foreach (array_diff(PersonAdder::FIELDS, ['name_ar', 'mobile']) as $field) {
+            $rules[$field][0] = 'required';
+        }
+        $values = $request->validate($rules, [], RecordAudit::fields()) + array_fill_keys(PersonAdder::FIELDS, null);
+        $reason = $this->reason($request);
+
+        if ($group->office->currentImport?->stage === ListStage::Approved) {
+            $requests->askToAdd($group, $values, $request->user(), $reason);
+
+            return redirect()->route('flights.show', $group)->with('message', __('Your request was sent to your supervisor.'));
+        }
+
+        $record = $adder->add($group, $values, $request->user(), $reason);
+
+        return redirect()->route('records.show', $record)->with('message', $record->status->isConfirmed()
+            ? __('The pilgrim was added and confirmed.')
+            : __('The pilgrim was added, but something has to be settled first. See below.'));
     }
 
     /** Before approval: change the values directly. */
@@ -80,16 +123,22 @@ class RecordController extends Controller
      */
     private function values(Request $request, ImportRecord $record): array
     {
-        return $request->validate([
+        return $request->validate($this->rules($record->office_id));
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function rules(int $officeId): array
+    {
+        return [
             'passport_no' => ['nullable', 'string', 'max:20'],
             'passport_expires' => ['nullable', 'date_format:Y-m-d'],
             'name' => ['nullable', 'string', 'max:200'],
             'name_ar' => ['nullable', 'string', 'max:200'],
             'sex' => ['nullable', Rule::in(['M', 'F'])],
             'birth_date' => ['nullable', 'date_format:Y-m-d'],
-            'nationality' => ['nullable', Rule::in(['IDN', 'PAK', 'TUR'])],
+            'nationality' => ['nullable', Rule::in(array_keys(Countries::names()))],
             'mobile' => ['nullable', 'string', 'max:30'],
-            'group' => ['nullable', Rule::exists('groups', 'code')->where('office_id', $record->office_id)],
-        ]);
+            'group' => ['nullable', Rule::exists('groups', 'code')->where('office_id', $officeId)],
+        ];
     }
 }

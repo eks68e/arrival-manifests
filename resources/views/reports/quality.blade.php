@@ -14,7 +14,7 @@
                 <a class="office-card" @if ($isOpen) aria-current="true" @endif href="{{ $isOpen ? route('reports.quality') : route('reports.quality', ['office' => $report->office->code]).'#details' }}">
                     <span class="name">{{ __($report->office->name) }}</span>
                     @if ($report->list)
-                        <span class="muted">{{ __('Records in the file: :count.', ['count' => array_sum($report->now)]) }}</span>
+                        <span class="muted">{{ __('Records in the file: :count.', ['count' => array_sum($report->onArrival)]) }}</span>
                         <span class="split" aria-hidden="true">@foreach (array_filter($report->now) as $state => $total)<i class="c-{{ $state }}" style="flex: {{ $total }}"></i>@endforeach</span>
                         <span class="card-counts">@foreach ([RecordStatus::Fixed, RecordStatus::Waiting, RecordStatus::Refused] as $status)<span><b>{{ $report->now[$status->value] }}</b><i class="dot c-{{ $status->value }}"></i>{{ $status->label() }}</span>@endforeach</span>
                     @else
@@ -37,7 +37,7 @@
                     @include('reports.states', ['title' => __('When the file arrived'), 'counts' => $report->onArrival])
                     @include('reports.states', ['title' => __('Now'), 'counts' => $report->now])
                 </div>
-                <p class="muted">{{ __('Records in the file: :count.', ['count' => array_sum($report->now)]) }}
+                <p class="muted">{{ __('Records in the file: :count.', ['count' => array_sum($report->onArrival)]) }}
                     {{ $list->declared_total === null ? __('The file does not state a total.') : __('The office wrote a total of :total.', ['total' => $list->declared_total]) }}</p>
 
                 @php($changes = $report->changes())

@@ -218,6 +218,16 @@ class RecordCorrector
     }
 
     /**
+     * The value a problem is about. An unclear date can be either of the two dates.
+     *
+     * @param  array{code: IssueCode, detail: string, params: array<string, mixed>}  $issue
+     */
+    public static function fieldOf(array $issue): ?string
+    {
+        return $issue['code']->field() ?? ($issue['code'] === IssueCode::UnclearDate ? (str_contains($issue['detail'], 'expiry') ? 'passport_expires' : 'birth_date') : null);
+    }
+
+    /**
      * A person may not replace one problem with another. An expired passport is allowed: it is a fact, and the record is refused.
      *
      * @param  array<string, string>  $changes
@@ -225,7 +235,7 @@ class RecordCorrector
     private function rejectBadValues(CleanRow $clean, array $changes): void
     {
         foreach ($clean->issues as $issue) {
-            $field = $issue['code']->field() ?? ($issue['code'] === IssueCode::UnclearDate ? (str_contains($issue['detail'], 'expiry') ? 'passport_expires' : 'birth_date') : null);
+            $field = self::fieldOf($issue);
 
             if (array_key_exists($field ?? '', $changes) && ! $issue['code']->isRefusal()) {
                 throw ValidationException::withMessages([$field => (new RecordIssue(['detail' => $issue['detail'], 'params' => $issue['params']]))->message()]);

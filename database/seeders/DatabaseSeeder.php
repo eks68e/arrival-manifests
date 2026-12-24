@@ -27,7 +27,8 @@ class DatabaseSeeder extends Seeder
             $office->number ??= Office::max('number') + 1;
             $office->save();
 
-            Group::updateOrCreate(['code' => $row['group_code']], [
+            // Only new groups: running this again must not undo places that operations has added.
+            Group::firstOrCreate(['code' => $row['group_code']], [
                 'office_id' => $office->id,
                 'capacity' => (int) $row['capacity'],
                 'flight_no' => $row['flight_no'],

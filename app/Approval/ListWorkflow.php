@@ -42,7 +42,7 @@ class ListWorkflow
             $this->move($list, [ListStage::SupervisorReview], ListStage::OperationsReview);
             $this->officeProblemsAreSettled($list);
 
-            if ($waiting = $list->changeRequests()->whereIn('status', ChangeRequest::UNANSWERED)->count()) {
+            if ($waiting = $list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->count()) {
                 throw new NotAllowedNow(__('Answer the change requests of this list first: :count.', ['count' => $waiting]));
             }
 

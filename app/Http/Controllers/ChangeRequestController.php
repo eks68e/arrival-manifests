@@ -24,7 +24,7 @@ class ChangeRequestController extends Controller
             'requests' => ChangeRequest::visibleTo($request->user())
                 // What a supervisor has not passed on, or settled alone, stays inside the office.
                 ->when($request->user()->hasRole(Role::Reviewer), fn ($query) => $query->where('status', '!=', ChangeRequest::WITH_SUPERVISOR)->whereDoesntHave('answerer', fn ($q) => $q->where('role', '!=', Role::Reviewer)))
-                ->with(['office', 'import', 'record.group', 'record.issues', 'requester', 'forwarder', 'answerer'])
+                ->with(['office', 'import', 'record.group', 'record.issues', 'group', 'requester', 'forwarder', 'answerer'])
                 ->orderByRaw("status in ('open', 'with_supervisor') desc")->latest('id')->paginate(20),
         ]);
     }

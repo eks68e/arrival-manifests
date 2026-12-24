@@ -96,7 +96,7 @@ class ImportController extends Controller
             ->withQueryString();
 
         return view('imports.show', [
-            'import' => $import->load(['office', 'assignee'])->loadCount(['records', ...$this->statusCounts()]),
+            'import' => $import->load(['office', 'assignee'])->loadCount(['records as arrived_count' => fn ($query) => $query->where('is_added', false), 'records as added_count' => fn ($query) => $query->where('is_added', true), ...$this->statusCounts()]),
             'records' => $records,
             'filters' => $filters,
             'statuses' => RecordStatus::cases(),

@@ -15,13 +15,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'manifest_import_id', 'office_id', 'position', 'source_ref', 'raw', 'passport_no', 'passport_expires', 'name', 'name_ar',
-    'sex', 'birth_date', 'nationality', 'mobile', 'group_id', 'removed_reason',
+    'sex', 'birth_date', 'nationality', 'mobile', 'group_id', 'removed_reason', 'is_added',
 ])]
 class ImportRecord extends Model
 {
     use BelongsToOffice;
 
-    protected $casts = ['raw' => 'array', 'status' => RecordStatus::class];
+    protected $casts = ['raw' => 'array', 'status' => RecordStatus::class, 'is_added' => 'boolean'];
 
     /**
      * The file this row arrived in.

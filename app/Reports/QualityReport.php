@@ -33,7 +33,8 @@ class QualityReport
         $own = $this->list ? $this->list->records()->select('id') : ImportRecord::whereRaw('1 = 0')->select('id');
 
         // The first state of a record is the one without an earlier state.
-        $this->onArrival = $this->byState(StatusChange::whereIn('import_record_id', $own)->whereNull('from_status')->toBase()
+        $arrived = (clone $own)->where('is_added', false);
+        $this->onArrival = $this->byState(StatusChange::whereIn('import_record_id', $arrived)->whereNull('from_status')->toBase()
             ->selectRaw('to_status, count(*) as total')->groupBy('to_status')->pluck('total', 'to_status'));
         $this->now = $this->byState(ImportRecord::whereIn('id', $own)->toBase()
             ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'));
@@ -162,7 +163,7 @@ class QualityReport
         $areLines = $refs->isNotEmpty() && $refs->every(fn (string $ref) => str_starts_with($ref, 'Line '));
         $text = $areLines
             ? __('Lines :numbers', ['numbers' => $shown->map(fn (string $ref) => substr($ref, 5))->join(', ')])
-            : $shown->join(', ');
+            : $shown->map(SourceRef::label(...))->join(', ');
 
         return $refs->count() > $shown->count() ? $text.' '.__('and :count more', ['count' => $refs->count() - $shown->count()]) : $text;
     }

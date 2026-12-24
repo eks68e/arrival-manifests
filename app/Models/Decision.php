@@ -62,7 +62,7 @@ class Decision extends Model
     {
         $labels = RecordAudit::fields() + [
             'file' => __('File'), 'user' => __('User'), 'user_name' => __('Name'), 'username' => __('Username'), 'assigned_to' => __('Given to'), 'role' => __('Role'),
-            'arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time'), 'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
+            'capacity' => __('Capacity'), 'arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time'), 'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
         ];
         $value = fn (string $field, ?string $value) => match ($field) {
             'role' => $value ? Role::from($value)->label() : null,

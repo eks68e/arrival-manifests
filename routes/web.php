@@ -46,6 +46,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
 
     Route::get('/flights', [FlightController::class, 'index'])->name('flights.index');
     Route::get('/flights/{group}', [FlightController::class, 'show'])->name('flights.show');
+    Route::post('/flights/{group}/request-places', [FlightController::class, 'requestPlaces'])->name('flights.request-places');
+    Route::get('/flights/{group}/people/create', [RecordController::class, 'create'])->name('flights.people.create');
+    Route::post('/flights/{group}/people', [RecordController::class, 'store'])->name('flights.people.store');
 
     Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
     Route::put('/account', [AccountController::class, 'update'])->middleware('throttle:10,1')->name('account.update');

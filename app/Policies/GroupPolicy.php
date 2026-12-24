@@ -21,4 +21,24 @@ class GroupPolicy
     {
         return $user->hasRole(Role::Reviewer) || $user->worksFor($group->office_id) ? Response::allow() : Response::denyAsNotFound();
     }
+
+    /** Data entry asks for more places for its own group. ChangeRequestPolicy says who passes it on and who answers. */
+    public function requestPlaces(User $user, Group $group): Response
+    {
+        return $this->ownDataEntry($user, $group);
+    }
+
+    /** Data entry adds a person to its own group. On an approved list this becomes a request. */
+    public function addPeople(User $user, Group $group): Response
+    {
+        return $this->ownDataEntry($user, $group);
+    }
+
+    /** Another office gives 404, the wrong role 403. */
+    private function ownDataEntry(User $user, Group $group): Response
+    {
+        $view = $this->view($user, $group);
+
+        return $view->denied() ? $view : ($user->hasRole(Role::DataEntry) && $user->worksFor($group->office_id) ? Response::allow() : Response::deny());
+    }
 }

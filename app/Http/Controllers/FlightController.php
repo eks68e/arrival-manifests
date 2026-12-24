@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Approval\ChangeRequests;
+use App\Enums\ChangeKind;
+use App\Enums\IssueCode;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
+use App\Importing\GroupList;
+use App\Models\ChangeRequest;
 use App\Models\Group;
 use App\Models\ImportRecord;
 use App\Models\Office;
 use App\Reports\OfficeSummary;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -48,6 +54,8 @@ class FlightController extends Controller
             'list' => $group->office->currentImport,
             'confirmed' => ($states['accepted'] ?? 0) + ($states['fixed'] ?? 0),
             'waiting' => $states['waiting'] ?? 0,
+            'heldBack' => $travellers()->whereRelation('issues', 'code', IssueCode::GroupOverCapacity)->count(),
+            'asked' => ChangeRequest::where('group_id', $group->id)->where('kind', ChangeKind::Places)->whereIn('status', ChangeRequest::UNANSWERED)->latest('id')->first(),
             'sexes' => $count('sex'),
             'nationalities' => $count('nationality'),
             'filters' => $filters,
@@ -56,5 +64,15 @@ class FlightController extends Controller
                 ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('name_ar', "%{$q}%")->orWhereLike('passport_no', "%{$q}%")))
                 ->orderByRaw('lower(name)')->orderBy('id')->paginate(50)->withQueryString(),
         ]);
+    }
+
+    /** Data entry asks for more places. The supervisor passes it on, and operations answers. */
+    public function requestPlaces(Request $request, Group $group, ChangeRequests $requests): RedirectResponse
+    {
+        Gate::authorize('requestPlaces', $group);
+        $places = $request->validate(['capacity' => ['required', 'integer', 'min:'.($group->capacity + 1), 'max:'.GroupList::MOST_PLACES]])['capacity'];
+        $requests->askForPlaces($group, (int) $places, $request->user(), $this->reason($request));
+
+        return back()->with('message', __('Your request was sent to the supervisor.'));
     }
 }

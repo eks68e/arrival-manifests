@@ -1,13 +1,14 @@
 @extends('layout')
 @section('title', $group->flight_no)
 @php
-    $countries = ['IDN' => __('Indonesia'), 'PAK' => __('Pakistan'), 'TUR' => __('Türkiye')];
+    $countries = \App\Importing\Countries::names();
     $sexNames = ['M' => __('Male'), 'F' => __('Female')];
     $free = $group->capacity - $confirmed;
 @endphp
 @section('content')
     <p><a href="{{ route('flights.index') }}">{{ __('Flights') }}</a></p>
-    <h1>{{ __('Flight') }} <bdi>{{ $group->flight_no }}</bdi></h1>
+    <div class="head"><h1>{{ __('Flight') }} <bdi>{{ $group->flight_no }}</bdi></h1>
+        @can('addPeople', $group)<a class="button" href="{{ route('flights.people.create', $group) }}">{{ __('Add a pilgrim') }}</a>@endcan</div>
     <p class="muted">{{ __('Center :number', ['number' => $group->office->number]) }} - {{ __($group->office->name) }}</p>
 
     <div class="tiles">
@@ -33,6 +34,23 @@
             <p class="muted">{{ __('Confirmed and waiting people together. A person with a missing value is not counted in that line.') }}</p>
         </section>
     </div>
+
+    @if ($heldBack || $asked || auth()->user()->can('requestPlaces', $group))
+        <section id="places"><h2>{{ __('Places on this flight') }}</h2>
+            @if ($heldBack)<p><span class="tag waiting">{{ __('Waiting') }}</span> {{ __('People waiting only because the group is too full: :count.', ['count' => $heldBack]) }}</p>@endif
+            @if ($asked)
+                <p>{{ __('A request for :count places has been sent.', ['count' => $asked->changes['capacity']]) }} <span class="tag waiting">{{ $asked->statusLabel() }}</span> <a href="{{ route('change-requests.index') }}">{{ __('Change requests') }}</a></p>
+            @elsecan('requestPlaces', $group)
+                <p class="muted">{{ __('Your supervisor passes the request on, and operations answers. The people who wait for a place are confirmed as soon as operations agrees.') }}</p>
+                <form class="stack action" method="post" action="{{ route('flights.request-places', $group) }}">
+                    @csrf
+                    <div><label for="capacity">{{ __('Places needed (now :count)', ['count' => $group->capacity]) }}</label><input id="capacity" name="capacity" type="number" required min="{{ $group->capacity + 1 }}" max="{{ \App\Importing\GroupList::MOST_PLACES }}" value="{{ old('capacity', max($group->capacity + 1, $confirmed + $heldBack)) }}"></div>
+                    <div><label for="places-reason">{{ __('Reason') }}</label><textarea id="places-reason" name="reason" rows="2" maxlength="500" required>{{ old('reason') }}</textarea></div>
+                    <button>{{ __('Ask for more places') }}</button>
+                </form>
+            @endif
+        </section>
+    @endif
 
     <section class="scroll" id="travellers">
         <h2>{{ __('Travellers on this flight') }}</h2>

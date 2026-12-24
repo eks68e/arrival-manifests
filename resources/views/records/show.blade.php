@@ -15,7 +15,7 @@
     @endphp
     <p><a href="{{ route('imports.show', $record->import) }}">{{ __('Back to :office', ['office' => __($record->import->office->name)]) }}</a></p>
     <h1>{{ $record->name ?? __('No name') }} <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
-    <p class="muted">{{ \App\Support\SourceRef::label($record->source_ref) }} - <bdi>{{ $record->import->filename }}</bdi></p>
+    <p class="muted">{{ \App\Support\SourceRef::label($record->source_ref) }}@unless ($record->is_added) - <bdi>{{ $record->import->filename }}</bdi>@endunless</p>
 
     @if ($record->status === \App\Enums\RecordStatus::Removed)
         <section><h2>{{ __('Taken off the list') }}</h2><bdi>{{ $record->removed_reason }}</bdi></section>
@@ -26,7 +26,7 @@
             <h2>{{ __('What needs attention') }}</h2>
             <table>
                 <tr><th>{{ __('Problem') }}</th><th>{{ __('Details') }}</th><th>{{ __('Who settles it') }}</th></tr>
-                @foreach ($record->issues as $issue)<tr><td>{{ $issue->code->label() }}</td><td>{{ $issue->message() }}</td><td>{{ $issue->code->whoSettles() }}</td></tr>@endforeach
+                @foreach ($record->issues as $issue)<tr><td>{{ $issue->code->label() }}</td><td>{{ $issue->message() }}@if ($issue->code === \App\Enums\IssueCode::GroupOverCapacity && $record->group) <a href="{{ route('flights.show', $record->group) }}#places">{{ __('Places on this flight') }}</a>@endif</td><td>{{ $issue->code->whoSettles() }}</td></tr>@endforeach
             </table>
         </section>
     @endif
@@ -38,10 +38,10 @@
 
     <div class="two">
         <section>
-            <h2>{{ __('What arrived') }}</h2>
+            <h2>{{ $record->is_added ? __('What was typed') : __('What arrived') }}</h2>
             <table>
                 @foreach ($record->raw as $column => $value)
-                    <tr><th><bdi>{{ $column }}</bdi></th><td><bdi class="value">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</bdi></td></tr>
+                    <tr><th><bdi>{{ $record->is_added ? $fields[$column] : $column }}</bdi></th><td><bdi class="value">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</bdi></td></tr>
                 @endforeach
             </table>
         </section>

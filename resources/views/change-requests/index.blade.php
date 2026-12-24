@@ -2,22 +2,24 @@
 @section('title', __('Change requests'))
 @section('content')
     <h1>{{ __('Change requests') }}</h1>
-    <p class="muted">{{ __('For a person the system refused, the supervisor answers. For an approved list, the supervisor passes the request on and operations answers.') }}</p>
+    <p class="muted">{{ __('For a person the system refused, the supervisor answers. For an approved list or more places on a flight, the supervisor passes the request on and operations answers.') }}</p>
     @foreach ($requests as $change)
         <section class="scroll">
             <h2>{{ $change->kind->label() }} - {{ __($change->office->name) }} <span @class(['tag', 'waiting' => in_array($change->status, \App\Models\ChangeRequest::UNANSWERED, true), 'accepted' => $change->status === 'agreed', 'refused' => $change->status === 'declined'])>{{ $change->statusLabel() }}</span></h2>
             <p>
                 @if ($change->record)<a href="{{ route('records.show', $change->record) }}"><bdi>{{ $change->record->name }}</bdi></a> (<bdi>{{ $change->record->passport_no }}</bdi>)
+                @elseif ($change->group){{ __('Flight') }} <a href="{{ route('flights.show', $change->group) }}"><bdi>{{ $change->group->flight_no }}</bdi></a> (<bdi>{{ $change->group->code }}</bdi>)
                 @else<a href="{{ route('imports.show', $change->manifest_import_id) }}">{{ __('Open list') }}</a>@endif
             </p>
             @if ($change->record && $change->status === 'with_supervisor')
                 @foreach ($change->record->issues as $issue)<p><span class="tag refused">{{ $issue->code->label() }}</span> {{ $issue->message() }}</p>@endforeach
             @endif
             @if ($change->changes)
-                @php($current = $corrector->current($change->record))
+                @php($isNew = $change->kind === \App\Enums\ChangeKind::Add)
+                @php($current = match (true) { $isNew => [], $change->kind === \App\Enums\ChangeKind::Places => ['capacity' => $change->group->capacity], default => $corrector->current($change->record) })
                 <table>
-                    <tr><th>{{ __('Value') }}</th>@if ($change->answerer === null)<th>{{ __('Now') }}</th>@endif<th>{{ __('Requested') }}</th></tr>
-                    @foreach ($change->changes as $field => $value)<tr><td>{{ \App\Audit\RecordAudit::fields()[$field] }}</td>@if ($change->answerer === null)<td><bdi>{{ $current[$field] ?? __('empty') }}</bdi></td>@endif<td><bdi>{{ $value === '' ? __('empty') : $value }}</bdi></td></tr>@endforeach
+                    <tr><th>{{ __('Value') }}</th>@if ($change->answerer === null && ! $isNew)<th>{{ __('Now') }}</th>@endif<th>{{ __('Requested') }}</th></tr>
+                    @foreach ($change->changes as $field => $value)<tr><td>{{ $field === 'capacity' ? __('Capacity') : \App\Audit\RecordAudit::fields()[$field] }}</td>@if ($change->answerer === null && ! $isNew)<td><bdi>{{ $current[$field] ?? __('empty') }}</bdi></td>@endif<td><bdi>{{ $value === '' || $value === null ? __('empty') : $value }}</bdi></td></tr>@endforeach
                 </table>
             @endif
             <p><strong>{{ __('Reason') }}:</strong> <bdi>{{ $change->reason }}</bdi> <span class="muted">(<bdi>{{ $change->requester->username }}</bdi>)</span></p>

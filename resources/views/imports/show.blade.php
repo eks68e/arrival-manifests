@@ -7,15 +7,16 @@
     @if ($import->is_current) @include('imports.stage') @endif
 
     <section class="scroll">
-        <h2>{{ __('Records that arrived: :count', ['count' => $import->records_count]) }}</h2>
+        <h2>{{ __('Records that arrived: :count', ['count' => $import->arrived_count]) }}</h2>
         <table>
             <tr>@foreach ($statuses as $status)<th>{{ $status->label() }}</th>@endforeach</tr>
             <tr>@foreach ($statuses as $status)<td><a href="{{ route('imports.show', [$import, 'status' => $status->value]) }}#records">{{ $import->{$status->value.'_count'} }}</a></td>@endforeach</tr>
         </table>
+        @if ($import->added_count)<p>{{ __('Added by hand afterwards: :count.', ['count' => $import->added_count]) }}</p>@endif
         @if ($import->declared_total !== null)
-            <p>{{ $import->declared_total === $import->records_count
+            <p>{{ $import->declared_total === $import->arrived_count
                 ? __('The total written in the file is :total, which matches.', ['total' => $import->declared_total])
-                : __('The total written in the file is :total. This does not match the :count records we read.', ['total' => $import->declared_total, 'count' => $import->records_count]) }}</p>
+                : __('The total written in the file is :total. This does not match the :count records we read.', ['total' => $import->declared_total, 'count' => $import->arrived_count]) }}</p>
         @endif
         @if ($import->people_summary)
             <p>{{ __('Confirmed pilgrims when this file was imported: :added added, :updated updated, :removed removed, :unchanged unchanged.', $import->people_summary) }}</p>

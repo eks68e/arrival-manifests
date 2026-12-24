@@ -37,7 +37,8 @@ class RecordAudit
     /** @return array<string, AuditLine> by field; needs office, import.layout, group, changes and issues loaded */
     public function lines(ImportRecord $record): array
     {
-        $before = ManifestImporter::parserFor($record->office, $record->import->layout)->originals($record->raw);
+        // A person added by hand has no file: the values that were typed are the originals.
+        $before = $record->is_added ? $record->raw : ManifestImporter::parserFor($record->office, $record->import->layout)->originals($record->raw);
         $after = [
             'group' => $record->group?->code,
             'flight' => $record->group?->flight_no,
