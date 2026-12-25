@@ -56,7 +56,7 @@ Each record has one state: **accepted, fixed, waiting, refused, repeated** or **
 2. If two offices claim a pilgrim, which proof is strongest: a contract, a payment, the pilgrim's own word?
 3. Can you send us departure times, so that the 24 hours count from the start of the flight?
 4. What happens in the last 24 hours if somebody is ill or misses the flight?
-5. Should operations also see an early count from lists that are not approved yet?
+5. The report shows people on lists that are not approved in their own column. May operations already plan with them?
 6. How long may we keep passport data after the season, and in which country?
 7. If a group is too full, does the Hajj affairs office of that country choose who travels? Today the file order does.
 
