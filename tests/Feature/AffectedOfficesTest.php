@@ -129,7 +129,8 @@ class AffectedOfficesTest extends TestCase
     {
         return [
             'records' => DB::table('import_records')->orderBy('id')->get(['id', 'status', 'duplicate_of_id'])->map(fn ($row) => (array) $row)->all(),
-            'issues' => DB::table('record_issues')->orderBy('import_record_id')->orderBy('code')->orderBy('detail')->orderBy('params')->get(['import_record_id', 'code', 'scope', 'detail', 'params'])->map(fn ($row) => (array) $row)->all(),
+            'issues' => DB::table('record_issues')->orderBy('import_record_id')->orderBy('code')->orderBy('detail')->get(['import_record_id', 'code', 'scope', 'detail', 'params'])
+                ->map(fn ($row) => (array) $row)->sortBy(fn (array $row) => implode('|', $row))->values()->all(),
             'pilgrims' => DB::table('pilgrims')->orderBy('passport_no')->get()->map(fn ($row) => array_diff_key((array) $row, ['updated_at' => 1]))->all(),
             'disputes' => DB::table('open_disputes')->orderBy('passport_no')->pluck('passport_no')->all(),
         ];

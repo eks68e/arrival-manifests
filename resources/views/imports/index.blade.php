@@ -29,7 +29,7 @@
     <section class="scroll">
         <h2>{{ __('Current lists') }}</h2>
         <table>
-            <tr><th>{{ __('Office') }}</th><th>{{ __('Approval') }}</th><th class="n">{{ __('Records') }}</th>@foreach ($statuses as $status)<th class="n">{{ $status->label() }}</th>@endforeach<th></th></tr>
+            <thead><tr><th scope="col">{{ __('Office') }}</th><th scope="col">{{ __('Approval') }}</th><th scope="col" class="n">{{ __('Records') }}</th>@foreach ($statuses as $status)<th scope="col" class="n">{{ $status->label() }}</th>@endforeach<th scope="col"><span class="unseen">{{ __('Actions') }}</span></th></tr></thead>
             @foreach ($offices as $office)
                 @php($import = $office->currentImport)
                 <tr>
@@ -51,7 +51,7 @@
         <section class="scroll">
             <h2>{{ __('Files received') }}</h2>
             <table>
-                <tr><th>{{ __('Received (Makkah time)') }}</th><th>{{ __('Office') }}</th><th>{{ __('File') }}</th><th class="n">{{ __('Records') }}</th><th></th></tr>
+                <thead><tr><th scope="col">{{ __('Received (Makkah time)') }}</th><th scope="col">{{ __('Office') }}</th><th scope="col">{{ __('File') }}</th><th scope="col" class="n">{{ __('Records') }}</th><th scope="col"><span class="unseen">{{ __('Actions') }}</span></th></tr></thead>
                 @foreach ($history as $import)
                     <tr>
                         <td><bdi>{{ $import->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></td>

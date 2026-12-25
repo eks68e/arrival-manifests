@@ -128,7 +128,7 @@ class QualityReport
         foreach ($this->changes() as $change) {
             $add(self::kinds()[$change['kind']], RecordAudit::fields()[$change['field']], $change['reason'], ($change['old'] ?? '-').' > '.($change['new'] ?? '-'), count($change['rows']), $change['rows']);
         }
-        foreach ([RecordStatus::Waiting, RecordStatus::Refused] as $status) {
+        foreach (RecordStatus::OPEN as $status) {
             foreach ($this->problems($status) as $problem) {
                 $add($status->label(), $problem['label'], $problem['message'], '', $problem['records']->count(), $problem['records']->pluck('source_ref'));
             }

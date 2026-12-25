@@ -105,7 +105,7 @@ class ReportController extends Controller
      */
     private function offices(User $user): Collection
     {
-        return Office::with('currentImport')->when($user->role?->belongsToOffice(), fn ($query) => $query->whereKey($user->office_id))->orderBy('number')->get()->toBase();
+        return Office::visibleTo($user)->with('currentImport')->get()->toBase();
     }
 
     /**
@@ -121,7 +121,7 @@ class ReportController extends Controller
             $file = new XlsxFile(app()->getLocale() === 'ar');
             $file->addSheet($title, $header, $rows, $widths);
 
-            return $this->download($file->contents(), "{$name}.xlsx", 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            return $this->download($file->contents(), "{$name}.xlsx", XlsxFile::TYPE);
         }
 
         $csv = fopen('php://temp', 'r+');

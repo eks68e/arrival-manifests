@@ -60,14 +60,15 @@ class Decision extends Model
     /** @return list<array{label: string, old: ?string, new: ?string}> the details in the reader's language */
     public function explained(): array
     {
-        $labels = RecordAudit::fields() + [
+        $labels = RecordAudit::labels() + [
             'file' => __('File'), 'user' => __('User'), 'user_name' => __('Name'), 'username' => __('Username'), 'assigned_to' => __('Given to'), 'role' => __('Role'),
-            'capacity' => __('Capacity'), 'arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time'), 'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
+            'arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time'), 'office' => __('Office'), 'account' => __('Account'), 'password' => __('Password'),
         ];
         $value = fn (string $field, ?string $value) => match ($field) {
             'role' => $value ? Role::from($value)->label() : null,
             'account' => $value === null ? null : ($value === 'active' ? __('Active') : __('Stopped')),
             'password' => $value ? __('Changed') : null,
+            'passport_confirmed' => $value ? __('Yes') : null,
             default => $value,
         };
 

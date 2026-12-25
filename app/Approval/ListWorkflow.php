@@ -10,6 +10,7 @@ use App\Models\ChangeRequest;
 use App\Models\ManifestImport;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Moves a list one step at a time:
@@ -85,6 +86,7 @@ class ListWorkflow
             }
 
             $this->log->record(DecisionAction::ListApproved, $by, $reason, $list);
+            Log::info('A list was approved.', ['import' => $list->id]);
             $this->tell($list, [Role::Supervisor, Role::DataEntry], ':by approved the list. It is now locked.', $by, $reason);
         });
     }

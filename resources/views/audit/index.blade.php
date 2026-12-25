@@ -39,10 +39,10 @@
             @php($lines = array_filter($audit->lines($record), fn ($line) => $line->outcome->needsReading() || ($withFormat && $line->outcome === \App\Enums\FieldOutcome::Format)))
             @if (! $lines)<p class="muted">{{ __('Nothing was corrected here and nothing needs a review.') }}</p>@else
             <table class="audit">
-                <tr><th>{{ __('Value') }}</th><th>{{ __('Before') }}</th><th>{{ __('After') }}</th><th>{{ __('What happened') }}</th><th>{{ __('Reason') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Value') }}</th><th scope="col">{{ __('Before') }}</th><th scope="col">{{ __('After') }}</th><th scope="col">{{ __('What happened') }}</th><th scope="col">{{ __('Reason') }}</th></tr></thead>
                 @foreach ($lines as $line)
                     <tr>
-                        <th>{{ $line->label }}</th>
+                        <th scope="row">{{ $line->label }}</th>
                         <td><bdi class="short">{{ $line->before ?? __('empty') }}</bdi></td>
                         <td><bdi class="short">{{ $line->after ?? __('empty') }}</bdi></td>
                         <td><span class="tag {{ $line->outcome->value }}">{{ $line->outcome->label() }}</span></td>

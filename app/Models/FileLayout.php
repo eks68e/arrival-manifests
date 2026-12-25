@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Audit\RecordAudit;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,11 +27,9 @@ class FileLayout extends Model
     /** @return array<string, string> the fields in the reader's language */
     public static function labels(): array
     {
-        return [
-            'passport_no' => __('Passport'), 'name' => __('Name'), 'sex' => __('Sex'), 'birth_date' => __('Birth date'),
-            'nationality' => __('Nationality'), 'passport_expires' => __('Passport expiry'), 'group' => __('Group'),
-            'name_ar' => __('Arabic name'), 'mobile' => __('Mobile (optional)'), 'flight' => __('Flight'),
-            'arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time'),
-        ];
+        $names = RecordAudit::fields() + ['arrival_date' => __('Arrival day'), 'arrival_time' => __('Arrival time')];
+        $fields = [...self::REQUIRED, ...self::OPTIONAL];
+
+        return array_map(fn (string $field) => $names[$field], array_combine($fields, $fields));
     }
 }

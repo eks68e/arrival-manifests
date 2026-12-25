@@ -20,17 +20,17 @@
     <div class="two">
         <section><h2>{{ __('Flight details') }}</h2>
             <table>
-                <tr><th>{{ __('Group') }}</th><td><bdi>{{ $group->code }}</bdi></td></tr>
-                <tr><th>{{ __('Arrival (Makkah time)') }}</th><td><bdi>{{ $group->arrival() }}</bdi></td></tr>
-                <tr><th>{{ __('Airport') }}</th><td>{{ $group->airportName() }}</td></tr>
-                <tr><th>{{ __('Approval') }}</th><td>{{ $list?->stage->label() ?? __('No file yet') }}</td></tr>
-                <tr><th>{{ __('Changes after approval until') }}</th><td><bdi>{{ $group->changesCloseAt()->format('Y-m-d H:i') }}</bdi></td></tr>
+                <tr><th scope="row">{{ __('Group') }}</th><td><bdi>{{ $group->code }}</bdi></td></tr>
+                <tr><th scope="row">{{ __('Arrival (Makkah time)') }}</th><td><bdi>{{ $group->arrival() }}</bdi></td></tr>
+                <tr><th scope="row">{{ __('Airport') }}</th><td>{{ $group->airportName() }}</td></tr>
+                <tr><th scope="row">{{ __('Approval') }}</th><td>{{ $list?->stage->label() ?? __('No file yet') }}</td></tr>
+                <tr><th scope="row">{{ __('Changes after approval until') }}</th><td><bdi>{{ $group->changesCloseAt()->format('Y-m-d H:i') }}</bdi></td></tr>
             </table>
         </section>
         <section><h2>{{ __('Travellers') }}</h2>
             <table>
-                @foreach ($sexes as $sex => $total)<tr><th>{{ $sexNames[$sex] ?? $sex }}</th><td class="n">{{ $total }}</td></tr>@endforeach
-                @foreach ($nationalities as $code => $total)<tr><th>{{ __('Nationality') }}: {{ $countries[$code] ?? $code }}</th><td class="n">{{ $total }}</td></tr>@endforeach
+                @foreach ($sexes as $sex => $total)<tr><th scope="row">{{ $sexNames[$sex] ?? $sex }}</th><td class="n">{{ $total }}</td></tr>@endforeach
+                @foreach ($nationalities as $code => $total)<tr><th scope="row">{{ __('Nationality') }}: {{ $countries[$code] ?? $code }}</th><td class="n">{{ $total }}</td></tr>@endforeach
             </table>
             <p class="muted">{{ __('Confirmed and waiting people together. A person with a missing value is not counted in that line.') }}</p>
         </section>
@@ -65,7 +65,7 @@
         </form>
         <p class="muted">{{ __('Found: :count', ['count' => $travellers->total()]) }}</p>
         <table>
-            <tr><th>{{ __('Name') }}</th><th>{{ __('Passport') }}</th><th>{{ __('Sex') }}</th><th>{{ __('Birth date') }}</th><th>{{ __('Nationality') }}</th><th>{{ __('Mobile') }}</th><th>{{ __('State') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Passport') }}</th><th scope="col">{{ __('Sex') }}</th><th scope="col">{{ __('Birth date') }}</th><th scope="col">{{ __('Nationality') }}</th><th scope="col">{{ __('Mobile') }}</th><th scope="col">{{ __('State') }}</th></tr></thead>
             @forelse ($travellers as $person)
                 <tr>
                     <td><a href="{{ route('records.show', $person) }}"><bdi>{{ $person->name ?? \App\Support\SourceRef::label($person->source_ref) }}</bdi></a>@if ($person->name_ar)<br><bdi class="muted">{{ $person->name_ar }}</bdi>@endif</td>

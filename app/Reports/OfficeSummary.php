@@ -98,7 +98,7 @@ class OfficeSummary
     public static function problemsOf(ManifestImport $list): Collection
     {
         return RecordIssue::query()
-            ->whereIn('import_record_id', $list->records()->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused])->select('id'))
+            ->whereIn('import_record_id', $list->records()->whereIn('status', RecordStatus::OPEN)->select('id'))
             ->selectRaw('code, count(*) as total')->groupBy('code')->orderByDesc('total')->get();
     }
 

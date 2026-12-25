@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\PasswordRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use SensitiveParameter;
 
 /** A forgotten password: anyone may ask, and an administrator checks who it is and sets a new one. */
 class PasswordRequests
@@ -33,7 +34,7 @@ class PasswordRequests
     }
 
     /** Set a new password for the account the administrator chose. */
-    public function setPassword(PasswordRequest $request, User $user, string $password, User $by, string $reason): void
+    public function setPassword(PasswordRequest $request, User $user, #[SensitiveParameter] string $password, User $by, string $reason): void
     {
         DB::transaction(function () use ($request, $user, $password, $by, $reason) {
             $this->answer($request, PasswordRequest::DONE, $by, $reason, $user);

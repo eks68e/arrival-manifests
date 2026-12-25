@@ -14,6 +14,8 @@ use Illuminate\Auth\Access\Response;
  */
 class ManifestImportPolicy
 {
+    use ChecksOfficeAccess;
+
     /** Administrators manage accounts and see no pilgrims. */
     public function viewAny(User $user): bool
     {
@@ -23,7 +25,7 @@ class ManifestImportPolicy
     /** Operations sees all lists, an office only its own. */
     public function view(User $user, ManifestImport $list): Response
     {
-        return $user->hasRole(Role::Reviewer) || $user->worksFor($list->office_id) ? Response::allow() : Response::denyAsNotFound();
+        return $this->ofOffice($user, $list->office_id);
     }
 
     /** Only data entry uploads, and never for another office. */
@@ -35,31 +37,31 @@ class ManifestImportPolicy
     /** Whoever uploads can also take a wrong file away again. */
     public function delete(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::DataEntry);
+        return $this->ownRole($user, $list->office_id, Role::DataEntry);
     }
 
     /** Data entry gives the list to the supervisor. */
     public function submit(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::DataEntry);
+        return $this->ownRole($user, $list->office_id, Role::DataEntry);
     }
 
     /** The supervisor sends the list to operations. */
     public function send(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::Supervisor);
+        return $this->ownRole($user, $list->office_id, Role::Supervisor);
     }
 
     /** The supervisor gives the list back. */
     public function returnToDataEntry(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::Supervisor);
+        return $this->ownRole($user, $list->office_id, Role::Supervisor);
     }
 
     /** After approval: data entry asks, the supervisor passes it on, operations answers. */
     public function requestChange(User $user, ManifestImport $list): Response
     {
-        return $this->own($user, $list, Role::DataEntry);
+        return $this->ownRole($user, $list->office_id, Role::DataEntry);
     }
 
     /** Only operations approves. */
@@ -72,13 +74,5 @@ class ManifestImportPolicy
     public function returnToOffice(User $user): bool
     {
         return $user->hasRole(Role::Reviewer);
-    }
-
-    /** The right role in the right office. The wrong office gives 404, the wrong role 403. */
-    private function own(User $user, ManifestImport $list, Role $role): Response
-    {
-        $view = $this->view($user, $list);
-
-        return $view->denied() ? $view : ($user->hasRole($role) && $user->worksFor($list->office_id) ? Response::allow() : Response::deny());
     }
 }

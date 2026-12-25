@@ -28,7 +28,7 @@
     @endforelse
     @if ($answered->isNotEmpty())
         <section class="scroll"><h2>{{ __('Answered') }}</h2>
-            <table><tr><th>{{ __('Name') }}</th><th>{{ __('Job title') }}</th><th>{{ __('Center') }}</th><th>{{ __('Answer') }}</th><th>{{ __('Account') }}</th><th>{{ __('Reason') }}</th><th>{{ __('Administrator') }}</th></tr>
+            <table><thead><tr><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Job title') }}</th><th scope="col">{{ __('Center') }}</th><th scope="col">{{ __('Answer') }}</th><th scope="col">{{ __('Account') }}</th><th scope="col">{{ __('Reason') }}</th><th scope="col">{{ __('Administrator') }}</th></tr></thead>
                 @foreach ($answered as $item)<tr><td><bdi>{{ $item->name }}</bdi></td><td>{{ $item->role->label() }}</td><td>{{ $item->office_number ?? '-' }}</td><td><span class="tag {{ $item->status === 'done' ? 'accepted' : 'refused' }}">{{ $item->statusLabel() }}</span></td><td><bdi class="short">{{ $item->user->username ?? '-' }}</bdi></td><td><bdi>{{ $item->answer_reason }}</bdi></td><td><bdi class="short">{{ $item->handler->username ?? '-' }}</bdi><br><small class="muted short"><bdi>{{ $item->handled_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></small></td></tr>@endforeach</table></section>
     @endif
 @endsection

@@ -18,6 +18,7 @@ use App\Models\ManifestImport;
 use App\Models\PassportRuling;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
+use App\Models\Upload;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -67,6 +68,7 @@ class SafeguardTest extends TestCase
         $list = $this->import('NHO');
         $this->import('IHS');
         $this->askForAChange($list);
+        Upload::create(['office_id' => $list->office_id, 'user_id' => $this->user('nho-entry')->id, 'filename' => 'large.csv', 'stored_path' => 'uploads/large', 'locale' => 'en']);
         $statuses = array_column(RecordStatus::cases(), 'value');
 
         $columns = [
@@ -81,6 +83,7 @@ class SafeguardTest extends TestCase
             'record_issues.scope' => [RecordIssue::RECORD, RecordIssue::LIST],
             'change_requests.kind' => array_column(ChangeKind::cases(), 'value'),
             'change_requests.status' => [...ChangeRequest::UNANSWERED, ChangeRequest::AGREED, ChangeRequest::DECLINED],
+            'uploads.status' => [Upload::WAITING, Upload::WORKING, Upload::DONE, Upload::FAILED],
             'groups.capacity' => [1, 45],
         ];
 
@@ -90,11 +93,14 @@ class SafeguardTest extends TestCase
             $this->assertNotEmpty($row, "{$table} has no row to try");
 
             foreach ($values as $value) {
-                $this->assertSame(1, DB::table($table)->where('id', $row['id'])->update([$column => $value]), "{$target} = {$value}");
+                // The history takes new rows only, see ProtectionTest.
+                $table === 'status_changes'
+                    ? $this->assertTrue(DB::table($table)->insert([$column => $value] + array_diff_key($row, ['id' => 1])), "{$target} = {$value}")
+                    : $this->assertSame(1, DB::table($table)->where('id', $row['id'])->update([$column => $value]), "{$target} = {$value}");
             }
 
             $bad = $column === 'capacity' ? 0 : 'x';
-            $this->assertRefused(fn () => DB::table($table)->where('id', $row['id'])->update([$column => $bad]), $target);
+            $table === 'status_changes' || $this->assertRefused(fn () => DB::table($table)->where('id', $row['id'])->update([$column => $bad]), $target);
 
             // Unique columns get a new value, so only the rule itself can refuse the new row.
             $copy = [$column => $bad] + array_diff_key($row, ['id' => 1]);
@@ -206,7 +212,9 @@ class SafeguardTest extends TestCase
         try {
             $change();
         } catch (QueryException $e) {
-            $this->assertStringContainsString("CHECK failed: {$target}", $e->getMessage());
+            DB::getDriverName() === 'sqlite'
+                ? $this->assertStringContainsString("CHECK failed: {$target}", $e->getMessage())
+                : $this->assertSame('23514', $e->getCode()); // a CHECK in PostgreSQL
 
             return;
         }

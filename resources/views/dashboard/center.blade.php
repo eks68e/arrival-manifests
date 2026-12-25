@@ -20,6 +20,6 @@
         <section><h2>{{ __('Latest updates') }}</h2>@include('parts.feed', ['decisions' => $latest])</section>
     </div>
     <section class="scroll"><h2>{{ __('Files received') }}</h2>
-        <table><tr><th>{{ __('Received (Makkah time)') }}</th><th>{{ __('File') }}</th><th class="n">{{ __('Records') }}</th><th>{{ __('Approval') }}</th></tr>
+        <table><thead><tr><th scope="col">{{ __('Received (Makkah time)') }}</th><th scope="col">{{ __('File') }}</th><th scope="col" class="n">{{ __('Records') }}</th><th scope="col">{{ __('Approval') }}</th></tr></thead>
             @foreach ($files as $file)<tr><td><bdi class="short">{{ $file->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></td><td><a href="{{ route('imports.show', $file) }}"><bdi>{{ $file->filename }}</bdi></a></td><td class="n">{{ $file->records_count }}</td><td>{{ $file->is_current ? $file->stage->label() : $file->endedAs() }}</td></tr>@endforeach</table></section>
 @endsection

@@ -34,6 +34,12 @@ class RecordAudit
         ];
     }
 
+    /** @return array<string, string> the values above, and what a request or decision can hold besides them */
+    public static function labels(): array
+    {
+        return self::fields() + ['capacity' => __('Capacity'), 'passport_confirmed' => __('Number seen in the passport')];
+    }
+
     /** @return array<string, AuditLine> by field; needs office, import.layout, group, changes and issues loaded */
     public function lines(ImportRecord $record): array
     {

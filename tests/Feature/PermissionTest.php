@@ -152,7 +152,7 @@ class PermissionTest extends TestCase
             $this->get(route('imports.index'))->assertOk()->assertSee('Indus Hajj Services')->assertDontSee('Nusantara')->assertDontSee('office-a-manifest.csv');
             $this->get(route('audit.index'))->assertOk()->assertDontSee('Nusantara');
             $this->assertSame(181, $everyRecord());
-            $this->get(route('audit.index', ['office' => 'NHO']))->assertSee('Found: 0');
+            $this->get(route('audit.index', ['office' => 'NHO']))->assertNotFound();
             $this->get(route('audit.index', ['q' => $stranger->passport_no]))->assertSee('Found: 0');
             $this->get(route('decisions.index'))->assertDontSee('office-a-manifest.csv');
             $this->assertStringNotContainsString($stranger->passport_no, $this->get(route('audit.export'))->getContent());

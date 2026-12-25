@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Checking\SecondCheck;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Models\ChangeRequest;
@@ -11,6 +12,7 @@ use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Notice;
 use App\Models\Pilgrim;
+use App\Support\PrivateFiles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -196,6 +198,43 @@ class AddPersonTest extends TestCase
         $this->get(route('records.show', $record))->assertSee('<option value="MYS" selected', false);
         $this->post(route('records.correct', $record), ['nationality' => 'MYS', 'name' => 'Siti Aminah', 'reason' => 'Spelling'])->assertSessionHasNoErrors();
         $this->assertSame('Siti Aminah', $record->fresh()->name);
+    }
+
+    public function test_an_unusual_passport_number_can_be_confirmed_by_somebody_who_saw_it(): void
+    {
+        $form = route('flights.people.create', 'NHO-G1');
+        $this->actingAs($this->user('nho-entry'))->get($form)->assertDontSee('name="passport_confirmed"', false);
+        $this->from($form)->followingRedirects()->add(['passport_no' => 'AB1234567'])->assertSee('tick the box under it')->assertSee('name="passport_confirmed"', false);
+        $this->add(['passport_no' => 'AB12', 'passport_confirmed' => '1'])->assertSessionHasErrors('passport_no'); // no passport looks like this
+        $this->add(['passport_no' => 'AB1234567', 'passport_confirmed' => '1'])->assertSessionHasNoErrors();
+
+        $record = $this->added();
+        $this->assertSame(['AB1234567', true, RecordStatus::Accepted], [$record->passport_no, $record->passport_confirmed, $record->status]);
+        $this->assertSame('Yes', collect(Decision::latest('id')->first()->explained())->firstWhere('label', 'Number seen in the passport')['new']);
+
+        // Another value can be corrected without asking again, but another number has to be confirmed again.
+        $correct = fn (array $values) => $this->post(route('records.correct', $record), $values + ['reason' => 'Saw the passport']);
+        $correct(['name' => 'Siti Rahmawati Putri'])->assertSessionHasNoErrors();
+        $this->assertTrue($record->fresh()->status->isConfirmed());
+        $correct(['passport_no' => 'AB7654321'])->assertSessionHasErrors('passport_no');
+        $correct(['passport_no' => 'AB7654321', 'passport_confirmed' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame(['AB7654321', true], [$record->fresh()->passport_no, $record->fresh()->passport_confirmed]);
+    }
+
+    public function test_a_number_from_the_file_is_confirmed_without_changing_it(): void
+    {
+        $number = $this->record('NHO', 'Line 10')->passport_no;
+        $list = $this->import('NHO', str_replace($number, 'AB1234567', $this->contents('NHO')));
+        $record = $list->records()->firstWhere('passport_no', 'AB1234567');
+        $this->assertSame(RecordStatus::Waiting, $record->status);
+
+        $this->actingAs($this->user('nho-entry'))->get(route('records.show', $record))->assertSee('name="passport_confirmed"', false);
+        $this->post(route('records.correct', $record), ['passport_no' => 'AB1234567', 'passport_confirmed' => '1', 'reason' => 'Saw the passport'])->assertSessionHasNoErrors();
+        $this->assertTrue($record->fresh()->status->isConfirmed());
+        $this->assertSame([], app(SecondCheck::class)->run($list->fresh(), PrivateFiles::get($list->stored_path))['differences']);
+
+        // A new file would take this work away, so the office has to say that it may.
+        $this->post(route('imports.store'), ['file' => UploadedFile::fake()->createWithContent('new.csv', $this->contents('NHO'))])->assertSessionHasErrors('file');
     }
 
     private function add(array $values = [], string $group = 'NHO-G1'): TestResponse

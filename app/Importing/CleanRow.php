@@ -37,6 +37,11 @@ class CleanRow
         $this->issues[] = ['code' => $code, 'detail' => $detail, 'params' => $params];
     }
 
+    public function has(IssueCode $code): bool
+    {
+        return in_array($code, array_column($this->issues, 'code'), true);
+    }
+
     /** Keep the old value next to the new one. Nothing is noted when they are equal. */
     private function change(string $field, mixed $old, ?string $new, string $kind, string $reason): void
     {

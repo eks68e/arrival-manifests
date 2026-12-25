@@ -1,6 +1,6 @@
 {{-- For every password field: a button that shows it, and a check while typing. The server always checks again. --}}
 <template id="reveal"><button type="button" class="reveal" aria-pressed="false" aria-label="{{ __('Show the password') }}">@include('parts.icon', ['name' => 'eye'])</button></template>
-<script>
+<script nonce="{{ $nonce }}">
     document.querySelectorAll('input[type=password]').forEach(field => {
         const box = Object.assign(document.createElement('div'), { className: 'secret', dir: 'ltr' });
         const button = document.getElementById('reveal').content.firstElementChild.cloneNode(true);

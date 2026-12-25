@@ -17,6 +17,7 @@ use App\Models\RecordChange;
 use App\Models\RecordIssue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -80,12 +81,17 @@ class NewOfficeTest extends TestCase
 
     public function test_a_file_without_a_table_is_refused_and_not_kept(): void
     {
+        $this->withoutMiddleware(ThrottleRequests::class); // more uploads than one person makes in a minute
         $this->newOffice();
 
         foreach ([" \n", "\n\n\n", 'only words', "\x00\x01\x02"] as $contents) {
             $this->upload($contents);
             $this->get(route('imports.columns'))->assertRedirect(route('imports.index'))->assertSessionHasErrors('file');
             Storage::assertMissing('waiting/'.$this->user('mho-entry')->id);
+
+            // The same answer for somebody who sends the columns without opening the page.
+            $this->upload($contents);
+            $this->confirm()->assertRedirect(route('imports.index'))->assertSessionHasErrors('file');
         }
         $this->get(route('imports.index'))->assertOk();
         $this->assertSame(0, ManifestImport::count());

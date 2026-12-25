@@ -82,6 +82,6 @@ class LanguageTest extends TestCase
 
         $this->assertSame('The birth date 2029-07-28 is after the arrival day.', $issue->message());
         app()->setLocale('ar');
-        $this->assertStringContainsString("\u{200E}2029-07-28\u{200E}", $issue->message());
+        $this->assertStringContainsString("\u{2066}2029-07-28\u{2069}", $issue->message());
     }
 }

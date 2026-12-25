@@ -7,10 +7,10 @@ use App\Approval\RecordCorrector;
 use App\Enums\Role;
 use App\Models\ChangeRequest;
 use App\Models\ManifestImport;
+use App\Support\PrivateFiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,7 +36,9 @@ class ChangeRequestController extends Controller
     {
         Gate::authorize('readDocument', $changeRequest);
 
-        return Storage::download($changeRequest->document_path, $changeRequest->document_name, ['X-Content-Type-Options' => 'nosniff']);
+        $contents = PrivateFiles::get($changeRequest->document_path) ?? abort(404);
+
+        return response()->streamDownload(fn () => print $contents, $changeRequest->document_name, ['Content-Type' => 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /** The supervisor passes a request on to operations. */

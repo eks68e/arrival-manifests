@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RecordStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,13 +16,25 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'manifest_import_id', 'office_id', 'position', 'source_ref', 'raw', 'passport_no', 'passport_expires', 'name', 'name_ar',
-    'sex', 'birth_date', 'nationality', 'mobile', 'group_id', 'removed_reason', 'is_added',
+    'sex', 'birth_date', 'nationality', 'mobile', 'group_id', 'removed_reason', 'is_added', 'passport_confirmed',
 ])]
 class ImportRecord extends Model
 {
     use BelongsToOffice;
 
-    protected $casts = ['raw' => 'array', 'status' => RecordStatus::class, 'is_added' => 'boolean'];
+    protected $casts = ['raw' => 'array', 'status' => RecordStatus::class, 'is_added' => 'boolean', 'passport_confirmed' => 'boolean'];
+
+    /**
+     * The people whose name or passport holds these letters.
+     *
+     * @param  Builder<ImportRecord>  $query
+     * @param  bool  $withPlace  also look in the line of the file, such as "Line 38"
+     */
+    public function scopeSearch(Builder $query, string $text, bool $withPlace = false): void
+    {
+        $query->where(fn (Builder $any) => $any->whereLike('name', "%{$text}%")->orWhereLike('name_ar', "%{$text}%")->orWhereLike('passport_no', "%{$text}%")
+            ->when($withPlace, fn (Builder $place) => $place->orWhereLike('source_ref', "%{$text}%")));
+    }
 
     /**
      * The file this row arrived in.

@@ -8,6 +8,7 @@ use App\Approval\Notifier;
 use App\Enums\DecisionAction;
 use App\Enums\Role;
 use App\Models\ManifestImport;
+use App\Models\Office;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +30,7 @@ class FileRemover
     public function remove(ManifestImport $list, User $by, string $reason, bool $restorePrevious): ?ManifestImport
     {
         return DB::transaction(function () use ($list, $by, $reason, $restorePrevious) {
+            Office::whereKey($list->office_id)->lockForUpdate()->first(); // the same order as in ManifestImporter
             $list = ManifestImport::whereKey($list->id)->lockForUpdate()->firstOrFail();
             $this->workflow->assertEditable($list);
             $this->importer->closeRequests($list, $by, 'The file of the list this request was about was deleted.');

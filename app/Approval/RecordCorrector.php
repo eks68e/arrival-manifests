@@ -9,6 +9,7 @@ use App\Importing\CleanRow;
 use App\Importing\ListReconciler;
 use App\Importing\ManifestImporter;
 use App\Importing\ParsedRow;
+use App\Importing\PassportRepair;
 use App\Models\Decision;
 use App\Models\ImportRecord;
 use App\Models\RecordChange;
@@ -96,11 +97,17 @@ class RecordCorrector
             $changes[$field] = $value;
         }
 
+        $clean = $this->clean($record, $changes);
+        if (! empty($input['passport_confirmed']) && $clean->has(IssueCode::PassportFormat)) {
+            $changes['passport_confirmed'] = '1';
+            $clean = $this->clean($record, $changes);
+        }
+
         if ($changes === []) {
             throw ValidationException::withMessages(['name' => __('No value was changed.')]);
         }
 
-        $this->rejectBadValues($this->clean($record, $changes), $changes);
+        $this->rejectBadValues($clean, $changes);
 
         return $changes;
     }
@@ -113,7 +120,7 @@ class RecordCorrector
             $clean = $this->clean($row, $changes);
             $before = $this->everything($row);
 
-            $row->update($clean->values);
+            $row->update(['passport_confirmed' => $this->isConfirmed($row, $changes)] + $clean->values);
             $row->unsetRelation('group');
             $this->saveIssues($row, $clean);
 
@@ -147,7 +154,7 @@ class RecordCorrector
     {
         $current = $this->current($record);
 
-        return array_map(fn ($field) => ['field' => $field, 'old' => $current[$field], 'new' => $changes[$field]], array_keys($changes));
+        return array_map(fn ($field) => ['field' => $field, 'old' => $current[$field] ?? null, 'new' => $changes[$field]], array_keys($changes));
     }
 
     /** @return array<string, ?string> */
@@ -214,7 +221,31 @@ class RecordCorrector
             $passports = [['number' => $number, 'expires' => $value('passport_expires', $listed['expires'] ?? null)]];
         }
 
-        return $this->importer->cleanOne($cleaner, new ParsedRow($source->ref, $source->raw, $fields, $passports));
+        return $this->importer->cleanOne($cleaner, new ParsedRow($source->ref, $source->raw, $fields, $passports), $this->isConfirmed($record, $changes));
+    }
+
+    /**
+     * Somebody saw the passport and said the number is right. That holds for this number only.
+     *
+     * @param  array<string, string>  $changes
+     */
+    private function isConfirmed(ImportRecord $record, array $changes): bool
+    {
+        return isset($changes['passport_confirmed']) || ($record->passport_confirmed && ! isset($changes['passport_no']));
+    }
+
+    /**
+     * The message for the person at the keyboard. An unusual number may be right, and then it can be confirmed.
+     *
+     * @param  array{code: IssueCode, detail: string, params: array<string, mixed>}  $issue
+     */
+    public static function messageOf(array $issue): string
+    {
+        $message = (new RecordIssue(['detail' => $issue['detail'], 'params' => $issue['params']]))->message();
+
+        return $issue['code'] === IssueCode::PassportFormat && PassportRepair::isPossible((string) $issue['params']['number'])
+            ? $message.' '.__('If the passport itself shows exactly this number, tick the box under it.')
+            : $message;
     }
 
     /**
@@ -237,12 +268,20 @@ class RecordCorrector
         foreach ($clean->issues as $issue) {
             $field = self::fieldOf($issue);
 
-            if (array_key_exists($field ?? '', $changes) && ! $issue['code']->isRefusal()) {
-                throw ValidationException::withMessages([$field => (new RecordIssue(['detail' => $issue['detail'], 'params' => $issue['params']]))->message()]);
+            $isTouched = array_key_exists($field ?? '', $changes) || ($field === 'passport_no' && isset($changes['passport_confirmed']));
+
+            if ($isTouched && ! $issue['code']->isRefusal()) {
+                throw ValidationException::withMessages([$field => self::messageOf($issue)]);
             }
         }
 
-        if (($changes['mobile'] ?? '') !== '' && $clean->values['mobile'] === null) {
+        self::assertMobileIsRead($clean, $changes['mobile'] ?? null);
+    }
+
+    /** A mobile number is optional, but one that was typed may not disappear without a word. */
+    public static function assertMobileIsRead(CleanRow $clean, ?string $typed): void
+    {
+        if (trim((string) $typed) !== '' && $clean->values['mobile'] === null) {
             throw ValidationException::withMessages(['mobile' => __('This mobile number cannot be read. Write it with the country code, for example +62.')]);
         }
     }

@@ -146,6 +146,13 @@ class DeleteFileTest extends TestCase
         $this->assertSame([ChangeRequest::DECLINED, 'The file of the list this request was about was deleted.'], [$request->fresh()->status, $request->fresh()->answer_reason]);
     }
 
+    public function test_a_file_is_not_deleted_without_a_real_reason(): void
+    {
+        $this->actingAs($this->user('ihs-entry'));
+        $this->remove(data: ['reason' => 'x'])->assertSessionHasErrors('reason');
+        $this->assertTrue($this->list->fresh()->is_current);
+    }
+
     /** @param array<string, mixed> $data */
     private function remove(?ManifestImport $list = null, array $data = []): TestResponse
     {

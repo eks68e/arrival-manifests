@@ -55,7 +55,7 @@
             <nav class="days" aria-label="{{ __('Arrival day (Makkah)') }}">
                 @foreach ($perDay as $date => $counts)
                     @php($isOnly = $filter->get('from') === $date && $filter->get('to') === $date)
-                    <a class="day-column" href="{{ $dayUrl($isOnly ? ['from' => null, 'to' => null] : ['from' => $date, 'to' => $date]) }}" @if ($isOnly) aria-current="true" @endif data-tip="{{ $counts->map(fn ($count, $state) => $labels[$state].': '.$count)->join("\n") }}">
+                    <a class="day-column" href="{{ $dayUrl($isOnly ? ['from' => null, 'to' => null] : ['from' => $date, 'to' => $date]) }}" @if ($isOnly) aria-current="true" @endif aria-label="{{ $day($date, 'j M') }}: {{ $counts->map(fn ($count, $state) => $labels[$state].' '.$count)->join(', ') }}" data-tip="{{ $counts->map(fn ($count, $state) => $labels[$state].': '.$count)->join("\n") }}">
                         <b>{{ $counts->sum() }}</b><span class="pile" aria-hidden="true">@foreach ($counts->filter() as $state => $count)<i class="c-{{ $state }}" style="height: {{ $count * 100 / $highest }}%"></i>@endforeach</span><span class="day-name">{{ $day($date, 'j M') }}</span></a>
                 @endforeach
             </nav></section>

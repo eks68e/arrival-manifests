@@ -9,6 +9,7 @@ use App\Models\FileLayout;
 use App\Models\ManifestImport;
 use App\Models\Upload;
 use App\Models\User;
+use App\Support\PrivateFiles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +23,7 @@ class ColumnController extends Controller
     /** Keep the file until its columns are confirmed. One for each person, so a new one replaces the old. */
     public static function keep(User $user, string $contents, string $filename, bool $replace): void
     {
-        Storage::put(self::path($user), $contents);
+        PrivateFiles::put(self::path($user), $contents);
         session(['waiting_file' => ['name' => $filename, 'replace' => $replace]]);
     }
 
@@ -58,7 +59,14 @@ class ColumnController extends Controller
             return redirect()->route('imports.index')->withErrors(['file' => __('Choose the file again.')]);
         }
 
-        $guess = $guesser->guess($contents, []);
+        try {
+            $guess = $guesser->guess($contents, []);
+        } catch (ImportFailed $e) {
+            $this->forget($request);
+
+            return redirect()->route('imports.index')->withErrors(['file' => $e->getMessage()]);
+        }
+
         $titles = ['string', Rule::in($guess->titles)];
         $rules = array_fill_keys(array_map(fn ($field) => "columns.{$field}", FileLayout::REQUIRED), ['required', ...$titles])
             + array_fill_keys(array_map(fn ($field) => "columns.{$field}", FileLayout::OPTIONAL), ['nullable', ...$titles]);
@@ -98,7 +106,7 @@ class ColumnController extends Controller
 
     private function waiting(Request $request): ?string
     {
-        return $request->session()->has('waiting_file') ? Storage::get(self::path($request->user())) : null;
+        return $request->session()->has('waiting_file') ? PrivateFiles::get(self::path($request->user())) : null;
     }
 
     private static function path(User $user): string

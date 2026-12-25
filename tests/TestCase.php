@@ -7,11 +7,20 @@ use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Office;
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
     protected const FILES = ['NHO' => 'office-a-manifest.csv', 'IHS' => 'office-b-manifest.csv', 'APO' => 'office-c-export.json'];
+
+    /** Another person is another browser. Without this the session of the one before would look stolen, see AuthenticateSession. */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        $this->app['session']->forget('password_hash_'.($guard ?? 'web'));
+
+        return parent::actingAs($user, $guard);
+    }
 
     /** One of the seeded demo accounts: 'admin', 'operations', 'nho-entry', 'nho-supervisor' and so on. */
     protected function user(string $name): User

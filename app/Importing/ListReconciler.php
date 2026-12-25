@@ -63,6 +63,9 @@ class ListReconciler
         $affected = $this->affectedOffices($cause->office_id);
         $this->offices = $everyOffice ? ManifestImport::where('is_current', true)->pluck('office_id')->push($cause->office_id)->unique()->values()->all() : $affected;
 
+        // Nobody may approve one of these lists between reading it and saving the answer. Always in the same order, so two never wait for each other.
+        ManifestImport::where('is_current', true)->whereIn('office_id', $this->offices)->orderBy('id')->lockForUpdate()->pluck('id');
+
         $records = ImportRecord::query()
             ->whereIn('office_id', $this->offices)
             ->whereHas('import', fn ($query) => $query->where('is_current', true))

@@ -7,7 +7,6 @@ use App\Enums\ChangeKind;
 use App\Enums\IssueCode;
 use App\Enums\ListStage;
 use App\Enums\RecordStatus;
-use App\Enums\Role;
 use App\Importing\GroupList;
 use App\Models\ChangeRequest;
 use App\Models\Group;
@@ -31,7 +30,7 @@ class FlightController extends Controller
     {
         Gate::authorize('viewAny', Group::class);
         $user = $request->user();
-        $offices = Office::orderBy('number')->when(! $user->hasRole(Role::Reviewer), fn ($query) => $query->whereKey($user->office_id))->get();
+        $offices = Office::visibleTo($user)->get();
 
         return view('flights.index', ['centers' => $offices->map(fn (Office $office) => new OfficeSummary($office))]);
     }
@@ -63,7 +62,7 @@ class FlightController extends Controller
             'filters' => $filters,
             'travellers' => $travellers()->with('issues')
                 ->when($filters['state'] ?? null, fn ($query, $state) => $query->where('status', $state === 'waiting' ? '=' : '!=', RecordStatus::Waiting))
-                ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('name_ar', "%{$q}%")->orWhereLike('passport_no', "%{$q}%")))
+                ->when($filters['q'] ?? null, fn ($query, $q) => $query->search($q))
                 ->orderByRaw('lower(name)')->orderBy('id')->paginate(50)->withQueryString(),
         ]);
     }

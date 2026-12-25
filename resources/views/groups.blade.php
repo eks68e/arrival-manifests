@@ -32,7 +32,7 @@
     @foreach ($offices as $office)
         <section class="scroll"><h2>{{ __($office->name) }}</h2>
             @if ($office->groups->isEmpty())<p><span class="tag waiting">{{ __('No groups yet') }}</span> {{ __('This office cannot upload its file before it has groups.') }}</p>@else
-            <table><tr><th>{{ __('Group') }}</th><th class="n">{{ __('Capacity') }}</th><th>{{ __('Flight') }}</th><th>{{ __('Arrival (Makkah time)') }}</th><th>{{ __('Airport') }}</th></tr>
+            <table><thead><tr><th scope="col">{{ __('Group') }}</th><th scope="col" class="n">{{ __('Capacity') }}</th><th scope="col">{{ __('Flight') }}</th><th scope="col">{{ __('Arrival (Makkah time)') }}</th><th scope="col">{{ __('Airport') }}</th></tr></thead>
                 @foreach ($office->groups as $group)<tr><td><bdi>{{ $group->code }}</bdi></td><td class="n">{{ $group->capacity }}</td><td><bdi>{{ $group->flight_no }}</bdi></td><td><bdi>{{ $group->arrival() }}</bdi></td><td>{{ $group->airportName() }}</td></tr>@endforeach</table>@endif
         </section>
     @endforeach

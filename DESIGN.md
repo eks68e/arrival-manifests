@@ -11,7 +11,7 @@ One idea runs through everything: **what the office sent, what the system thinks
 | `import_records` | One row of a file: the original (`raw`), the clean values, one state |
 | `record_changes`, `record_issues` | Each changed value with old, new and reason; each open question |
 | `pilgrims` | The confirmed people. **The passport number is unique in the database** |
-| `decisions` | Who, role, when, what, why. The application only adds rows |
+| `decisions` | Who, role, when, what, why. **The database refuses to change or delete a row** |
 | `change_requests`, `passport_rulings` | Changes after approval; passports claimed by two offices |
 
 An office has groups and files, a file has records, and a confirmed record becomes one pilgrim. Each record has one state: **accepted, fixed, waiting, refused, repeated** or **removed** (by a person, with a reason).
@@ -47,6 +47,8 @@ An office has groups and files, a file has records, and a confirmed record becom
 | Do administrators see pilgrims? | No, only accounts | The work does not need it |
 | What if our code reads a file wrongly? | Separate code reads it again. One difference cancels the import | A silent mistake costs more |
 
+**Questions for the business:** (1) Is four months right for every nationality? (2) If two offices claim a pilgrim, which proof is strongest: contract, payment or the pilgrim's word? (3) What happens in the last 24 hours if somebody falls ill? (4) How long may we keep passport data, and in which country?
+
 ## 4. 300 offices and 1.5 million pilgrims
 
 That is about 5,000 people per office. The first two steps are built, because one file of 6,000 was already slow. **Without the others, 300 offices together would not hold**, and 1.5 million pilgrims has not been tried.
@@ -63,11 +65,11 @@ A wrong number sends a bus to the wrong flight, so most of the work went into da
 
 | Left out | Why | When it is needed |
 |---|---|---|
-| Encryption, two-step login | All people in these files are made up | **Before the first real pilgrim** |
+| Two-step login, encrypted database | All people here are made up. Stored files are encrypted already | **Before the first real pilgrim** |
 | Points 3 to 5 above | Three offices do not need them | Before many offices upload daily |
 | Excel files, e-mail, a second season | CSV and notices in the site are enough for one season | When offices ask for it |
 | React, modules, packages for roles | Server pages and four fixed roles do the job | When several teams work on it |
 
-**Beyond the brief:** Arabic and English, and new offices without new code. **Known limits:** a wrong value that looks normal, such as a birth year one off, cannot be found from the file alone. The history of decisions is protected by the application, not yet by the database.
+**Beyond the brief:** Arabic and English, and new offices without new code. **Known limits:** a wrong value that looks normal, such as a birth year one off, cannot be found from the file alone.
 
-**Next:** encryption and a deletion date for passport data, then PostgreSQL. Then a template for offices that prevents the mistakes they send most.
+**Next:** encrypted passport data with a deletion date, then PostgreSQL. Then a template for offices that prevents the mistakes they send most.

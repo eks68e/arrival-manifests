@@ -1,47 +1,22 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# Notes for whoever works on this code
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+A Laravel 13 site (PHP 8.4 or newer, SQLite, Blade, own CSS, no build step). `README.md` says how to run it, `DESIGN.md` why it is built this way.
 
-## Prerequisites
+## Rules
 
-Verify that PHP and Composer are available:
+- **Never guess.** A value that can be read in two ways stays empty and becomes a question. Every changed value is noted with its reason.
+- **Who** may do something is in `app/Policies`, **when** in `app/Approval/ListWorkflow.php`. Another office gets 404, the wrong role 403.
+- `app/Checking` checks the import with its own code. Never use code of `app/Importing` there, also when it looks repeated.
+- `decisions` and `status_changes` take new rows only. The database refuses anything else.
+- Every text on a page goes through `__()` and needs its Arabic in `lang/ar.json`.
+- Every `<script>` needs `nonce="{{ $nonce }}"`, otherwise the browser does not run it.
+- Files of offices are written and read through `app/Support/PrivateFiles.php`, never put real pilgrims in the project.
+- On SQLite, do not use `->change()` in a migration: it builds the table again and loses its triggers.
 
-```sh
-php -v
-composer -V
-```
-
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
-
-macOS:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
-```
-
-Windows PowerShell:
-
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
-```
-
-Linux:
+## Before a commit
 
 ```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
+php artisan test
+vendor/bin/phpstan analyse --memory-limit=1G
+vendor/bin/pint
 ```
-
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
-
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
-```
-
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>

@@ -6,7 +6,7 @@
     $day = fn (string $date) => \Illuminate\Support\Carbon::parse($date)->translatedFormat('j F Y');
 @endphp
 <table @class(['report', 'narrow' => $oneOffice])>
-    <thead><tr><th>{{ __('Arrival (Makkah time)') }}</th>@if (! $oneOffice)<th>{{ __('Office') }}</th>@endif<th>{{ __('Flight') }}</th><th>{{ __('Group') }}</th><th class="n">{{ __('Places') }}</th>@foreach ($labels as $state => $label)<th class="n"><i class="dot c-{{ $state }}"></i>{{ $label }}</th>@endforeach</tr></thead>
+    <thead><tr><th scope="col">{{ __('Arrival (Makkah time)') }}</th>@if (! $oneOffice)<th scope="col">{{ __('Office') }}</th>@endif<th scope="col">{{ __('Flight') }}</th><th scope="col">{{ __('Group') }}</th><th scope="col" class="n">{{ __('Places') }}</th>@foreach ($labels as $state => $label)<th scope="col" class="n"><i class="dot c-{{ $state }}"></i>{{ $label }}</th>@endforeach</tr></thead>
     @foreach ($report->days() as $date => $flights)
         <tbody>
             <tr class="day"><th colspan="{{ $before + 5 }}" scope="rowgroup"><time datetime="{{ $date }}">{{ $day($date) }}</time></th></tr>

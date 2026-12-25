@@ -32,7 +32,7 @@ class OfficeController extends Controller
         ], ['regex' => __('":input" is not a valid value for :attribute.')]);
 
         DB::transaction(function () use ($data, $request, $log) {
-            $office = (new Office($data))->forceFill(['number' => Office::max('number') + 1]);
+            $office = (new Office($data))->forceFill(['number' => (int) Office::orderByDesc('number')->lockForUpdate()->value('number') + 1]);
             $office->save();
             $log->record(DecisionAction::OfficeCreated, $request->user(), details: [['field' => 'office', 'old' => null, 'new' => "{$office->number} - {$office->name} ({$office->code})"]]);
         });

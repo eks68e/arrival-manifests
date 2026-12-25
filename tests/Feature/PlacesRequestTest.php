@@ -137,6 +137,19 @@ class PlacesRequestTest extends TestCase
         $this->assertSame(ListStage::OperationsReview, $this->list->fresh()->stage);
     }
 
+    public function test_places_can_be_agreed_while_the_office_has_no_file(): void
+    {
+        $this->ask(48);
+        $this->answer('nho-supervisor', 'forward', ChangeRequest::sole());
+        $this->actingAs($this->user('nho-entry'))->delete(route('imports.destroy', $this->list), ['reason' => 'Wrong file'])->assertSessionHasNoErrors();
+
+        $this->answer('operations', 'agree', ChangeRequest::sole())->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([48, ChangeRequest::AGREED], [$this->group->fresh()->capacity, ChangeRequest::sole()->status]);
+
+        $this->import('NHO');
+        $this->assertSame([48, 0], [$this->confirmed(), $this->heldBack()]); // the next file finds the places
+    }
+
     private function ask(mixed $places): TestResponse
     {
         return $this->actingAs($this->user('nho-entry'))->post(route('flights.request-places', $this->group), ['capacity' => $places, 'reason' => 'Larger plane']);

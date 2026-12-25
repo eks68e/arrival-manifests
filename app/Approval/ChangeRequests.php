@@ -101,7 +101,7 @@ class ChangeRequests
             $list = $this->adder->listOf($group);
             $this->assertApproved($list);
             $this->assertInTime($list, [$group]);
-            $values = array_intersect_key($this->adder->check($list, $group, $input)->values, array_flip(PersonAdder::FIELDS));
+            $values = array_intersect_key($this->adder->check($list, $group, $input)->values, array_flip(PersonAdder::FIELDS)) + (empty($input['passport_confirmed']) ? [] : ['passport_confirmed' => '1']);
 
             if ($list->changeRequests()->where('kind', ChangeKind::Add)->whereIn('status', ChangeRequest::UNANSWERED)->where('changes->passport_no', $values['passport_no'])->exists()) {
                 throw new NotAllowedNow(__('A request about this is already waiting for an answer.'));
@@ -224,7 +224,11 @@ class ChangeRequests
     private function addPlaces(ChangeRequest $request): void
     {
         $request->group->update(['capacity' => $request->changes['capacity']]);
-        $this->reconciler->run($request->office->currentImport()->firstOrFail());
+
+        // The office may have deleted its file in the meantime. The places are then there for the next one.
+        if ($list = $request->office->currentImport()->first()) {
+            $this->reconciler->run($list);
+        }
     }
 
     /** @return list<array{field: string, old: mixed, new: mixed}> what was asked for, next to the value now */

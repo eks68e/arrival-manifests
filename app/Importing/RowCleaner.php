@@ -17,7 +17,7 @@ class RowCleaner
 
     private const MISSPELT_NATIONALITY = ['indonisia' => 'IDN'];
 
-    private const OLDEST_AGE = 110;
+    public const OLDEST_AGE = 110;
 
     /** Passports are valid for ten years at most in most countries. Later than this is a typing mistake. */
     private const LONGEST_VALIDITY = 15;

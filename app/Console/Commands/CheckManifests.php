@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Checking\SecondCheck;
 use App\Models\ManifestImport;
+use App\Support\PrivateFiles;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
@@ -25,7 +26,7 @@ class CheckManifests extends Command
                 continue;
             }
 
-            $result = $check->run($list, Storage::get($list->stored_path));
+            $result = $check->run($list, (string) PrivateFiles::get($list->stored_path));
             $table[] = [$list->office->code, $result['records'], $result['values'], $result['unproven'], count($result['differences'])];
             array_push($found, ...array_map(fn (array $one) => "{$list->office->code} {$one['place']} {$one['field']}: {$one['problem']}", $result['differences']));
         }

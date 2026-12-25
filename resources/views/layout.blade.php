@@ -4,9 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') - JedX</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
 </head>
 <body class="@guest guest @endguest @yield('page')">
+<a class="skip" href="#main">{{ __('Skip to the content') }}</a>
 <div @class(['shell' => auth()->check()])>
     @auth
         @php($me = auth()->user())
@@ -30,7 +32,7 @@
         </aside>
     @endauth
     <div>
-        <div class="bar">
+        <header class="bar">
             @guest<span class="logo">@include('parts.brand')</span>@else<span class="muted clock">@include('parts.icon', ['name' => 'clock']){{ __('Makkah time') }}: <bdi>{{ now('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></span>@endguest
             <span class="push"></span>
             @auth
@@ -41,10 +43,10 @@
                 @if ($code !== app()->getLocale())<form method="post" action="{{ route('language', $code) }}">@csrf<button class="plain" lang="{{ $code }}">{{ $language }}</button></form>@endif
             @endforeach
             @yield('bar')
-        </div>
-        <main>
+        </header>
+        <main id="main" tabindex="-1">
             @if (session('message') && auth()->check())<div class="notice ok" role="status">{{ session('message') }}</div>@endif
-            @if ($errors->any() && auth()->check())<div class="notice bad" role="alert">{{ $errors->first() }}</div>@endif
+            @if ($errors->any() && auth()->check())<div class="notice bad" role="alert">@if (count($errors->all()) > 1){{ __('Please correct these values:') }}<ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@else{{ $errors->first() }}@endif</div>@endif
             @yield('content')
         </main>
     </div>
@@ -63,31 +65,36 @@
                 @endif
                 <form method="dialog" class="gap"><button>{{ __('Continue') }}</button></form>
             </dialog>
-            <script>document.getElementById('news').showModal();</script>
+            <script nonce="{{ $nonce }}">document.getElementById('news').showModal();</script>
         @endif
     @endif
-    <script>
+    <script nonce="{{ $nonce }}">
         (() => {
             const side = document.getElementById('side'), menu = side.querySelector('.menu');
             menu.addEventListener('click', () => menu.setAttribute('aria-expanded', side.classList.toggle('open')));
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && side.classList.contains('open')) { side.classList.remove('open'); menu.setAttribute('aria-expanded', false); menu.focus(); }
+            });
 
             // New notices and messages appear without reloading the page.
-            let seen = null;
+            const shown = name => Number(document.querySelector(`[data-count=${name}]`)?.textContent) || 0;
+            let seen = { notices: shown('notices'), messages: shown('messages') };
             const show = (name, total) => document.querySelectorAll(`[data-count=${name}]`).forEach(badge => { badge.textContent = total; badge.hidden = !total; });
             const check = async () => {
                 if (document.hidden) return;
                 const answer = await fetch(@json(route('notices.unread')), { headers: { Accept: 'application/json' } }).catch(() => null);
-                if (!answer?.ok) return;
-                const now = await answer.json();
+                if (answer?.status === 401) return clearInterval(timer); // logged out in another tab
+                const now = answer?.ok ? await answer.json().catch(() => null) : null;
+                if (!now) return;
                 show('notices', now.notices); show('messages', now.messages);
-                const text = seen && now.notices > seen.notices ? now.latest : seen && now.messages > seen.messages ? @json(__('You have a new message.')) : null;
+                const text = now.notices > seen.notices ? now.latest : now.messages > seen.messages ? @json(__('You have a new message.')) : null;
                 if (text) {
                     const toast = Object.assign(document.createElement('a'), { className: 'toast', textContent: text, href: now.notices > seen.notices ? @json(route('notices.index')) : @json(route('messages.index')) });
                     toast.setAttribute('role', 'status'); document.body.append(toast); setTimeout(() => toast.remove(), 8000);
                 }
                 seen = now;
             };
-            check(); setInterval(check, 20000);
+            const timer = setInterval(check, 20000);
         })();
     </script>
 @endauth

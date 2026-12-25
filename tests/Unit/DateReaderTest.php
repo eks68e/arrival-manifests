@@ -54,6 +54,17 @@ class DateReaderTest extends TestCase
         $this->assertNull((new DateReader([]))->read('N/A'));
     }
 
+    public function test_days_next_to_1970_are_read_when_the_file_uses_timestamps(): void
+    {
+        $unix = new DateReader(['320112000', '86400']);
+        $this->assertSame(['1970-01-02', '1969-12-31', '1970-01-11'], array_map(fn ($value) => $unix->read($value)['date'], ['86400', '-86400', '864000']));
+
+        // 0 often means "nothing", 86399 is not a whole day, and another file could mean something else by 86400.
+        foreach ([[$unix, '0'], [$unix, '86399'], [new DateReader(['25/03/1990']), '86400']] as [$reader, $value]) {
+            $this->assertNull($reader->read($value), $value);
+        }
+    }
+
     public function test_unix_timestamps_before_1970_are_read(): void
     {
         $this->assertSame('1966-12-16', (new DateReader([]))->read(-96076800)['date']);

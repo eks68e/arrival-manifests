@@ -23,10 +23,12 @@ use App\Models\Office;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
 use App\Models\User;
+use App\Support\PrivateFiles;
 use App\Support\SourceRef;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Brings one office file in: read, clean, save, then compare with every other row.
@@ -75,9 +77,31 @@ class ManifestImporter
 
         $rows = $this->clean($office, $file);
         $path = "manifests/{$office->code}/{$hash}";
-        Storage::put($path, $contents);
+        $isKnown = Storage::exists($path);
+        $isKnown || PrivateFiles::put($path, $contents);
+        $started = microtime(true);
 
+        try {
+            $import = $this->saveAll($office, $contents, $filename, $hash, $path, $file, $rows, $by, $layout);
+        } catch (Throwable $e) {
+            // Nothing was saved, so the passports of this file may not stay behind either.
+            $isKnown || Storage::delete($path);
+
+            throw $e;
+        }
+
+        Log::info('A file was imported.', ['import' => $import->id, 'office' => $office->id, 'rows' => count($rows), 'seconds' => round(microtime(true) - $started, 2)]);
+
+        return $import;
+    }
+
+    /** @param list<CleanRow> $rows */
+    private function saveAll(Office $office, string $contents, string $filename, string $hash, string $path, ParsedFile $file, array $rows, ?User $by, ?FileLayout $layout): ManifestImport
+    {
         return DB::transaction(function () use ($office, $contents, $filename, $hash, $path, $file, $rows, $by, $layout) {
+            // One at a time for each office, also for its very first file, when there is no list to lock yet.
+            Office::whereKey($office->id)->lockForUpdate()->first();
+
             if ($current = $office->currentImport()->lockForUpdate()->first()) {
                 $this->workflow->assertEditable($current);
                 $this->closeRequests($current, $by);
@@ -192,7 +216,7 @@ class ManifestImporter
     /** True when people already corrected, added or removed records, which a new file would replace. */
     public function hasManualWork(ManifestImport $list): bool
     {
-        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhere('is_added', true)->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists()
+        return $list->records()->where(fn ($query) => $query->whereNotNull('removed_reason')->orWhere('is_added', true)->orWhere('passport_confirmed', true)->orWhereHas('changes', fn ($q) => $q->where('kind', RecordChange::MANUAL)))->exists()
             || $list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->exists();
     }
 
@@ -216,7 +240,7 @@ class ManifestImporter
             return [$this->cleanerFor($record->office, new ParsedFile([])), $this->typedRow($record->raw, $record->source_ref)];
         }
 
-        $file = self::parserFor($record->office, $record->import->layout)->parse(Storage::get($record->import->stored_path));
+        $file = self::parserFor($record->office, $record->import->layout)->parse((string) PrivateFiles::get($record->import->stored_path));
 
         return [$this->cleanerFor($record->office, $file), $file->rows[$record->position - 1]];
     }
@@ -226,9 +250,9 @@ class ManifestImporter
      *
      * @param  array<string, ?string>  $values  under our own names
      */
-    public function cleanTyped(Office $office, array $values): CleanRow
+    public function cleanTyped(Office $office, array $values, bool $isConfirmed = false): CleanRow
     {
-        return $this->cleanOne($this->cleanerFor($office, new ParsedFile([])), $this->typedRow($values));
+        return $this->cleanOne($this->cleanerFor($office, new ParsedFile([])), $this->typedRow($values), $isConfirmed);
     }
 
     /** @param array<string, ?string> $values */
@@ -243,10 +267,10 @@ class ManifestImporter
     }
 
     /** Clean a single row with the same rules as a whole file, for a correction by hand. */
-    public function cleanOne(RowCleaner $cleaner, ParsedRow $source): CleanRow
+    public function cleanOne(RowCleaner $cleaner, ParsedRow $source, bool $isConfirmed = false): CleanRow
     {
         $row = $cleaner->clean($source);
-        $this->passports->apply([$row]);
+        $this->passports->apply([$row], $isConfirmed);
 
         return $row;
     }

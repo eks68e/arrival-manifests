@@ -6,7 +6,7 @@
     @include('parts.way', ['steps' => [__('Data entry checks the details and sends a request with the proof'), __('The supervisor passes it to operations'), __('Operations decides which office the pilgrim travels with')]])
     <section class="scroll">
         <table>
-            <tr><th>{{ __('Name') }}</th><th>{{ __('Passport') }}</th><th>{{ __('Birth date') }}</th><th>{{ __('Group') }}</th><th>{{ __('Arrival (Makkah time)') }}</th><th>{{ __('Your request') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Passport') }}</th><th scope="col">{{ __('Birth date') }}</th><th scope="col">{{ __('Group') }}</th><th scope="col">{{ __('Arrival (Makkah time)') }}</th><th scope="col">{{ __('Your request') }}</th></tr></thead>
             @forelse ($rows as $row)
                 @php($claim = $claims[$row->passport_no] ?? null)
                 <tr><td><a href="{{ route('records.show', $row) }}"><bdi>{{ $row->name ?? __('No name') }}</bdi></a></td><td><bdi class="short">{{ $row->passport_no }}</bdi></td><td><bdi class="short">{{ $row->birth_date ?? '-' }}</bdi></td><td><bdi class="short">{{ $row->group?->code ?? '-' }}</bdi></td><td><bdi class="short">{{ $row->group?->arrival() ?? '-' }}</bdi></td>

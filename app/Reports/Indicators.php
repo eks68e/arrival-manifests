@@ -60,7 +60,7 @@ class Indicators
     /** @return array{all: int, settled: int} people with a problem when the file arrived, and how many of them have none any more */
     public function problemsOnArrival(): array
     {
-        $open = [RecordStatus::Waiting, RecordStatus::Refused];
+        $open = RecordStatus::OPEN;
         $had = ImportRecord::whereIn('manifest_import_id', $this->listIds())->where('is_added', false)
             ->whereIn('id', StatusChange::whereNull('from_status')->whereIn('to_status', $open)->select('import_record_id'));
 

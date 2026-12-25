@@ -5,7 +5,7 @@
     <div class="wide-left">
         <section class="scroll">
             <table>
-                <tr><th>{{ __('Center') }}</th><th>{{ __('Code') }}</th><th>{{ __('Country calling code') }}</th><th class="n">{{ __('Active accounts') }}</th><th class="n">{{ __('Groups') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Center') }}</th><th scope="col">{{ __('Code') }}</th><th scope="col">{{ __('Country calling code') }}</th><th scope="col" class="n">{{ __('Active accounts') }}</th><th scope="col" class="n">{{ __('Groups') }}</th></tr></thead>
                 @foreach ($offices as $office)
                     <tr><td><b>{{ $office->number }}</b> - {{ __($office->name) }}</td><td><bdi>{{ $office->code }}</bdi></td><td><bdi dir="ltr">{{ $office->dial_code ? '+'.$office->dial_code : '-' }}</bdi></td>
                         <td class="n">{{ $office->staff_count }}</td><td class="n">{{ $office->groups_count }}</td></tr>

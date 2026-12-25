@@ -10,7 +10,7 @@
     <section class="scroll">
         <h2>{{ __('Records that arrived: :count', ['count' => $import->arrived_count]) }}</h2>
         <table>
-            <tr>@foreach ($statuses as $status)<th>{{ $status->label() }}</th>@endforeach</tr>
+            <thead><tr>@foreach ($statuses as $status)<th scope="col">{{ $status->label() }}</th>@endforeach</tr></thead>
             <tr>@foreach ($statuses as $status)<td><a href="{{ route('imports.show', [$import, 'status' => $status->value]) }}#records">{{ $import->{$status->value.'_count'} }}</a></td>@endforeach</tr>
         </table>
         @if ($import->added_count)<p>{{ __('Added by hand afterwards: :count.', ['count' => $import->added_count]) }}</p>@endif
@@ -36,7 +36,7 @@
         <section>
             <h2>{{ __('Waiting or refused, and why') }}</h2>
             <table>
-                <tr><th>{{ __('Problem') }}</th><th>{{ __('Who settles it') }}</th><th class="n">{{ __('Records') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Problem') }}</th><th scope="col">{{ __('Who settles it') }}</th><th scope="col" class="n">{{ __('Records') }}</th></tr></thead>
                 @forelse ($issues as $issue)
                     <tr><td><a href="{{ route('imports.show', [$import, 'issue' => $issue->code->value]) }}#records">{{ $issue->code->label() }}</a></td><td>{{ $issue->code->whoSettles() }}</td><td class="n">{{ $issue->total }}</td></tr>
                 @empty
@@ -47,7 +47,7 @@
         <section>
             <h2>{{ __('Fixed by the system, and how') }}</h2>
             <table>
-                <tr><th>{{ __('Fix') }}</th><th class="n">{{ __('Times') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Fix') }}</th><th scope="col" class="n">{{ __('Times') }}</th></tr></thead>
                 @forelse ($fixes as $fix)
                     <tr><td>{{ __($fix->reason) }}</td><td class="n">{{ $fix->total }}</td></tr>
                 @empty
@@ -62,7 +62,7 @@
         <section class="scroll">
             <h2>{{ __('Groups') }}</h2>
             <table>
-                <tr><th>{{ __('Group') }}</th><th>{{ __('Flight') }}</th><th>{{ __('Arrival (Makkah time)') }}</th><th class="n">{{ __('Places') }}</th><th class="n">{{ __('Confirmed') }}</th><th class="n">{{ __('Waiting') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Group') }}</th><th scope="col">{{ __('Flight') }}</th><th scope="col">{{ __('Arrival (Makkah time)') }}</th><th scope="col" class="n">{{ __('Places') }}</th><th scope="col" class="n">{{ __('Confirmed') }}</th><th scope="col" class="n">{{ __('Waiting') }}</th></tr></thead>
                 @foreach ($groups as $group)
                     <tr><td>{{ $group->code }}</td><td>{{ $group->flight_no }}</td><td><bdi>{{ $group->arrival() }}</bdi></td><td class="n">{{ $group->capacity }}</td><td class="n">{{ $group->confirmed }}</td><td class="n">{{ $group->waiting }}</td></tr>
                 @endforeach
@@ -87,7 +87,7 @@
         </form>
         <p class="muted">{{ __('Found: :count', ['count' => $records->total()]) }}</p>
         <table>
-            <tr><th>{{ __('In file') }}</th><th>{{ __('Passport') }}</th><th>{{ __('Name') }}</th><th>{{ __('Group') }}</th><th>{{ __('State') }}</th><th>{{ __('Why') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('In file') }}</th><th scope="col">{{ __('Passport') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Group') }}</th><th scope="col">{{ __('State') }}</th><th scope="col">{{ __('Why') }}</th></tr></thead>
             @forelse ($records as $record)
                 <tr>
                     <td><a href="{{ route('records.show', $record) }}">{{ \App\Support\SourceRef::label($record->source_ref) }}</a></td>

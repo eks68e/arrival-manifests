@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Audit\AuditWorkbook;
 use App\Audit\RecordAudit;
+use App\Audit\XlsxFile;
 use App\Enums\RecordStatus;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
@@ -36,7 +37,7 @@ class AuditController extends Controller
             // Format changes are shown only when the filters ask for them.
             'withFormat' => ($filters['kind'] ?? null) === RecordChange::FORMAT || isset($filters['field']),
             'filters' => $filters,
-            'offices' => Office::when($request->user()->office_id, fn ($query, $id) => $query->whereKey($id))->orderBy('id')->get(),
+            'offices' => Office::visibleTo($request->user())->get(),
             'statuses' => RecordStatus::cases(),
             'fields' => RecordAudit::fields(),
         ]);
@@ -52,7 +53,7 @@ class AuditController extends Controller
         }
 
         return response($workbook->build($records->get()), 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Type' => XlsxFile::TYPE,
             'Content-Disposition' => 'attachment; filename="audit-details.xlsx"',
         ]);
     }
@@ -66,20 +67,25 @@ class AuditController extends Controller
     {
         Gate::authorize('viewAny', ManifestImport::class);
 
-        return $request->validate([
-            'office' => ['nullable', 'exists:offices,code'],
+        $filters = $request->validate([
+            'office' => ['nullable', 'string', 'max:20'],
             'status' => ['nullable', Rule::enum(RecordStatus::class)],
             'kind' => ['nullable', Rule::in([RecordChange::CORRECTION, RecordChange::FORMAT, RecordChange::MANUAL])],
             'field' => ['nullable', Rule::in(array_keys(RecordAudit::fields()))],
             'q' => ['nullable', 'string', 'max:100'],
         ]);
+
+        // An office that exists and one that does not give the same answer.
+        abort_if(isset($filters['office']) && Office::visibleTo($request->user())->where('code', $filters['office'])->doesntExist(), 404);
+
+        return $filters;
     }
 
     /** @param Builder<ImportRecord> $query */
     private function worthReading(Builder $query): void
     {
         $query->where(fn (Builder $either) => $either
-            ->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused])
+            ->whereIn('status', RecordStatus::OPEN)
             ->orWhereHas('changes', fn ($changes) => $changes->whereIn('kind', [RecordChange::CORRECTION, RecordChange::MANUAL])));
     }
 
@@ -102,7 +108,7 @@ class AuditController extends Controller
             ->when($kind || $field, fn ($query) => $query->whereHas('changes', fn ($changes) => $changes
                 ->when($kind, fn ($q) => $q->where('kind', $kind))
                 ->when($field, fn ($q) => $q->where('field', $field))))
-            ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('name_ar', "%{$q}%")->orWhereLike('passport_no', "%{$q}%")))
+            ->when($filters['q'] ?? null, fn ($query, $q) => $query->search($q))
             ->orderBy('office_id')->orderBy('position');
     }
 }

@@ -2,11 +2,7 @@
 @section('title', $record->name ?? \App\Support\SourceRef::label($record->source_ref))
 @section('content')
     @php
-        $fields = [
-            'passport_no' => __('Passport'), 'passport_expires' => __('Passport expiry'), 'name' => __('Name'), 'name_ar' => __('Arabic name'),
-            'sex' => __('Sex'), 'birth_date' => __('Birth date'), 'nationality' => __('Nationality'), 'mobile' => __('Mobile (optional)'),
-            'group' => __('Group'), 'flight' => __('Flight'), 'arrival' => __('Arrival (Makkah time)'),
-        ];
+        $fields = \App\Audit\RecordAudit::fields();
         $values = array_combine($fields, [
             $record->passport_no, $record->passport_expires, $record->name, $record->name_ar,
             $record->sex, $record->birth_date, $record->nationality, $record->mobile,
@@ -61,7 +57,7 @@
             <h2>{{ $record->is_added ? __('What was typed') : __('What arrived') }}</h2>
             <table>
                 @foreach ($record->raw as $column => $value)
-                    <tr><th><bdi>{{ $record->is_added ? $fields[$column] : $column }}</bdi></th><td><bdi class="value">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</bdi></td></tr>
+                    <tr><th scope="row"><bdi>{{ $record->is_added ? $fields[$column] : $column }}</bdi></th><td><bdi class="value">{{ is_array($value) ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) : ($value ?? 'null') }}</bdi></td></tr>
                 @endforeach
             </table>
         </section>
@@ -69,7 +65,7 @@
             <h2>{{ __('Values now') }}</h2>
             <table>
                 @foreach ($values as $label => $value)
-                    <tr><th>{{ $label }}</th><td><bdi>{{ $value ?? '-' }}</bdi></td></tr>
+                    <tr><th scope="row">{{ $label }}</th><td><bdi>{{ $value ?? '-' }}</bdi></td></tr>
                 @endforeach
             </table>
         </section>
@@ -78,7 +74,7 @@
     <section class="scroll">
         <h2>{{ __('What changed, and why') }}</h2>
         <table>
-            <tr><th>{{ __('Value') }}</th><th>{{ __('Before') }}</th><th>{{ __('After') }}</th><th>{{ __('Type') }}</th><th>{{ __('Reason') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Value') }}</th><th scope="col">{{ __('Before') }}</th><th scope="col">{{ __('After') }}</th><th scope="col">{{ __('Type') }}</th><th scope="col">{{ __('Reason') }}</th></tr></thead>
             @forelse ($record->changes as $change)
                 <tr><td>{{ $fields[$change->field] ?? $change->field }}</td><td><bdi class="short">{{ $change->old_value ?? __('empty') }}</bdi></td><td><bdi class="short">{{ $change->new_value ?? __('empty') }}</bdi></td><td>{{ match ($change->kind) { 'manual' => __('Corrected by a person'), 'correction' => __('Fix'), default => __('Format only') } }}</td><td>{{ \App\Support\Phrase::show($change->reason) }}</td></tr>
             @empty
@@ -92,7 +88,7 @@
     <section class="scroll">
         <h2>{{ __('State history') }}</h2>
         <table>
-            <tr><th>{{ __('When (Makkah time)') }}</th><th>{{ __('From') }}</th><th>{{ __('To') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('When (Makkah time)') }}</th><th scope="col">{{ __('From') }}</th><th scope="col">{{ __('To') }}</th></tr></thead>
             @foreach ($record->statusChanges as $change)
                 <tr><td><bdi>{{ $change->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></td><td>{{ $change->from_status?->label() ?? __('New') }}</td><td>{{ $change->to_status->label() }}</td></tr>
             @endforeach

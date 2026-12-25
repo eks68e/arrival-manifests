@@ -67,7 +67,7 @@ class ValueCheck
     {
         $sent = preg_replace('/[ T]0?0:00(:00(\.0+)?)?$/', '', RawFile::ascii(implode(' ', RawFile::words($sent))));
 
-        if (preg_match('/^-?\d{6,11}$/', $sent)) {
+        if (preg_match('/^-?\d{6,11}$/', $sent) || (preg_match('/^-?\d{5}$/', $sent) && (int) $sent % 86400 === 0)) {
             $day = DateTimeImmutable::createFromFormat('!Ymd', $sent);
 
             return $day && strlen($sent) === 8 && $day->format('Ymd') === $sent && $sent > '18000000' && $sent < '21000000'

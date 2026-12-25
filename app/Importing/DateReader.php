@@ -71,6 +71,12 @@ class DateReader
             return ['date' => gmdate('Y-m-d', (int) $value), 'reason' => 'Unix timestamp converted to a date', 'interpreted' => true];
         }
 
+        // The days around 1 January 1970 have short timestamps. They count only as whole days in a file that proves it uses
+        // timestamps, and never as 0: that is more often an empty value than a birthday.
+        if ($this->hasUnix && preg_match('/^-?[1-9]\d{4,5}$/', $value) && (int) $value % 86400 === 0) {
+            return ['date' => gmdate('Y-m-d', (int) $value), 'reason' => 'Unix timestamp converted to a date', 'interpreted' => true];
+        }
+
         if (! preg_match('#^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$#', $value, $m)) {
             return null;
         }

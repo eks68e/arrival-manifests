@@ -21,8 +21,11 @@ class PassportRepair
     /** @var array<string, array{int, int}> */
     private array $patterns = self::PATTERN;
 
-    /** @param list<CleanRow> $rows */
-    public function apply(array $rows): void
+    /**
+     * @param  list<CleanRow>  $rows
+     * @param  bool  $isConfirmed  somebody saw the passport, so a number of an unusual pattern is right
+     */
+    public function apply(array $rows, bool $isConfirmed = false): void
     {
         $this->patterns = self::PATTERN + $this->learn($rows);
         $known = [];
@@ -35,7 +38,7 @@ class PassportRepair
         foreach ($rows as $row) {
             $number = $row->values['passport_no'] ?? null;
 
-            if ($number === null || $this->matches($row)) {
+            if ($number === null || $this->matches($row) || ($isConfirmed && self::isPossible($number))) {
                 continue;
             }
 
@@ -92,8 +95,7 @@ class PassportRepair
         $number = $row->values['passport_no'] ?? null;
         $pattern = $this->patterns[$row->values['nationality'] ?? ''] ?? null;
 
-        // The same digit throughout, such as A00000000, is written to fill the box.
-        if ($number === null || preg_match('/^[A-Z]*(\d)\1{4,}$/', $number)) {
+        if ($number === null || self::isFiller($number)) {
             return false;
         }
 
@@ -102,8 +104,20 @@ class PassportRepair
         }
 
         return $pattern === null
-            ? preg_match('/^(?=.*\d)[A-Z0-9]{6,9}$/', $number) === 1 && ! preg_match('/\dO/', $number)
+            ? self::isPossible($number) && ! preg_match('/\dO/', $number)
             : preg_match("/^[A-Z]{{$pattern[0]}}\d{{$pattern[1]}}$/", $number) === 1;
+    }
+
+    /** What any passport in the world can have: 6 to 9 letters and digits. A person can confirm no more than this. */
+    public static function isPossible(string $number): bool
+    {
+        return preg_match('/^(?=.*\d)[A-Z0-9]{6,9}$/', $number) === 1 && ! self::isFiller($number);
+    }
+
+    /** The same digit throughout, such as A00000000, is written to fill the box. */
+    private static function isFiller(string $number): bool
+    {
+        return preg_match('/^[A-Z]*(\d)\1{4,}$/', $number) === 1;
     }
 
     /** Passport, name and birth date together. Two rows with the same key are the same person. */

@@ -81,7 +81,7 @@
             <p class="muted">{{ $people->isNarrowed() ? __('Nobody fits these filters. Clear one of them.') : __('Nobody is waiting or refused.') }}</p>
         @else
             <div class="scroll"><table class="people-table">
-                <tr><th>{{ __('Pilgrim') }}</th>@if ($offices->count() > 1)<th>{{ __('Office') }}</th>@endif<th>{{ __('Flight') }}</th><th>{{ __('State') }}</th><th>{{ $people->state === 'fixed' ? __('Correction') : __('Problem') }}</th><th></th></tr>
+                <thead><tr><th scope="col">{{ __('Pilgrim') }}</th>@if ($offices->count() > 1)<th scope="col">{{ __('Office') }}</th>@endif<th scope="col">{{ __('Flight') }}</th><th scope="col">{{ __('State') }}</th><th scope="col">{{ $people->state === 'fixed' ? __('Correction') : __('Problem') }}</th><th scope="col"><span class="unseen">{{ __('Actions') }}</span></th></tr></thead>
                 @foreach ($found as $record)
                     <tr><td><bdi>{{ $record->name ?? $record->name_ar ?? __('No name') }}</bdi><small>@if ($record->passport_no)<bdi>{{ $record->passport_no }}</bdi> - @endif<span class="short">{{ SourceRef::label($record->source_ref) }}</span></small></td>
                         @if ($offices->count() > 1)<td class="short">{{ __($record->import->office->name) }}</td>@endif

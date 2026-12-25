@@ -11,7 +11,7 @@
             <section class="scroll">
                 <h2><bdi>{{ $passport }}</bdi></h2>
                 <table>
-                    <tr><th>{{ __('Office') }}</th><th>{{ __('Name') }}</th><th>{{ __('Birth date') }}</th><th>{{ __('Mobile (optional)') }}</th><th>{{ __('Group') }}</th><th>{{ __('Arrival (Makkah time)') }}</th><th>{{ __('Approval') }}</th><th>{{ __('State') }}</th></tr>
+                    <thead><tr><th scope="col">{{ __('Office') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Birth date') }}</th><th scope="col">{{ __('Mobile (optional)') }}</th><th scope="col">{{ __('Group') }}</th><th scope="col">{{ __('Arrival (Makkah time)') }}</th><th scope="col">{{ __('Approval') }}</th><th scope="col">{{ __('State') }}</th></tr></thead>
                     @foreach ($rows as $row)
                         <tr><td>{{ __($row->office->name) }}</td><td><a href="{{ route('records.show', $row) }}"><bdi>{{ $row->name }}</bdi></a></td><td><bdi class="short">{{ $row->birth_date ?? '-' }}</bdi></td><td><bdi>{{ $row->mobile ?? '-' }}</bdi></td><td><bdi class="short">{{ $row->group?->code ?? '-' }}</bdi></td><td><bdi class="short">{{ $row->group?->arrival() ?? '-' }}</bdi></td><td>{{ $row->import->stage->label() }}</td><td><span class="tag {{ $row->status->value }}">{{ $row->status->label() }}</span></td></tr>
                     @endforeach

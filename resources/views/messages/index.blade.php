@@ -28,7 +28,7 @@
                     <div><label for="body">{{ __('Your message') }}</label><textarea id="body" name="body" rows="3" maxlength="2000" required>{{ old('body') }}</textarea></div>
                     <button>{{ __('Send') }}</button>
                 </form>
-                <script>document.getElementById('thread').scrollTop = 1e6;</script>
+                <script nonce="{{ $nonce }}">document.getElementById('thread').scrollTop = 1e6;</script>
             @else
                 <p>{{ __('Choose a person to read or write messages.') }}</p>
             @endif

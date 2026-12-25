@@ -7,6 +7,8 @@ use App\Models\FileLayout;
 use App\Models\ManifestImport;
 use App\Models\Upload;
 use App\Models\User;
+use App\Support\PrivateFiles;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\PhpExecutableFinder;
@@ -25,8 +27,10 @@ class UploadQueue
      */
     public function receive(User $by, string $contents, string $filename, bool $replaceManualWork, ?FileLayout $layout = null): ManifestImport|Upload
     {
+        $filename = mb_substr($filename, -150); // a longer name does not fit in every database
+
         if (Upload::unfinished()->where('office_id', $by->office_id)->exists()) {
-            throw new ImportFailed(__('Another file of your office is still being imported. Wait until it is finished.'));
+            throw $this->busy();
         }
 
         if (strlen($contents) <= config('queue.import_at_once_bytes')) {
@@ -37,15 +41,30 @@ class UploadQueue
         $this->importer->assertReady($by->office, $contents, $replaceManualWork, $layout);
 
         $path = 'uploads/'.Str::uuid();
-        Storage::put($path, $contents);
-        $upload = Upload::create([
-            'office_id' => $by->office_id, 'user_id' => $by->id, 'filename' => $filename, 'stored_path' => $path,
-            'replaces_work' => $replaceManualWork, 'layout' => $layout?->only(['titles', 'columns', 'delimiter']), 'locale' => app()->getLocale(),
-        ]);
+        PrivateFiles::put($path, $contents);
+        // An upload that was interrupted is over, so it does not hold up the next one.
+        Upload::where('office_id', $by->office_id)->whereIn('status', [Upload::WAITING, Upload::WORKING])->update(['status' => Upload::FAILED]);
+
+        try {
+            $upload = Upload::create([
+                'office_id' => $by->office_id, 'user_id' => $by->id, 'filename' => $filename, 'stored_path' => $path,
+                'replaces_work' => $replaceManualWork, 'layout' => $layout?->only(['titles', 'columns', 'delimiter']), 'locale' => app()->getLocale(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            Storage::delete($path); // a colleague sent a file at the same moment
+
+            throw $this->busy();
+        }
+
         ImportUploadedFile::dispatch($upload->id);
         $this->startWorker();
 
         return $upload;
+    }
+
+    private function busy(): ImportFailed
+    {
+        return new ImportFailed(__('Another file of your office is still being imported. Wait until it is finished.'));
     }
 
     /**

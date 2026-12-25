@@ -27,13 +27,17 @@
                         @else
                             <label for="f-{{ $field }}">{{ $labels[$field] }} @if ($isNeeded($field))<span class="tag waiting">{{ __('Check this') }}</span>@endif</label>
                             @if ($field === 'nationality')
-                                <select id="f-{{ $field }}" name="{{ $field }}" @required($new)><option value="">-</option>@foreach (\App\Importing\Countries::names() as $code => $label)<option value="{{ $code }}" @selected($value($field) === $code)>{{ $label }}</option>@endforeach</select>
+                                <select id="f-{{ $field }}" name="{{ $field }}" @if ($errors->has($field)) aria-invalid="true" aria-describedby="e-{{ $field }}" @endif @required($new)><option value="">-</option>@foreach (\App\Importing\Countries::names() as $code => $label)<option value="{{ $code }}" @selected($value($field) === $code)>{{ $label }}</option>@endforeach</select>
                             @elseif ($field === 'group')
-                                <select id="f-{{ $field }}" name="{{ $field }}"><option value="">-</option>@foreach ($groups as $choice)<option value="{{ $choice->code }}" data-arrival="{{ $choice->arrivalDate() }}" data-until="{{ $choice->passportValidUntil() }}" data-safe="{{ $choice->passportSafeFrom() }}" @selected($value($field) === $choice->code)>{{ $choice->code }} - {{ $choice->flight_no }} - {{ $choice->arrivalDate() }}</option>@endforeach</select>
+                                <select id="f-{{ $field }}" name="{{ $field }}" @if ($errors->has($field)) aria-invalid="true" aria-describedby="e-{{ $field }}" @endif><option value="">-</option>@foreach ($groups as $choice)<option value="{{ $choice->code }}" data-arrival="{{ $choice->arrivalDate() }}" data-until="{{ $choice->passportValidUntil() }}" data-safe="{{ $choice->passportSafeFrom() }}" @selected($value($field) === $choice->code)>{{ $choice->code }} - {{ $choice->flight_no }} - {{ $choice->arrivalDate() }}</option>@endforeach</select>
                             @else
                                 @php($isDate = in_array($field, ['passport_expires', 'birth_date'], true))
-                                <input id="f-{{ $field }}" name="{{ $field }}" type="text" @if ($isDate) placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" inputmode="numeric" @endif value="{{ $value($field) }}" @required($isRequired($field)) dir="{{ $field === 'name_ar' ? 'rtl' : 'ltr' }}">
+                                <input id="f-{{ $field }}" name="{{ $field }}" type="text" @if ($errors->has($field)) aria-invalid="true" aria-describedby="e-{{ $field }}" @endif @if ($isDate) placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" inputmode="numeric" @endif value="{{ $value($field) }}" @required($isRequired($field)) dir="{{ $field === 'name_ar' ? 'rtl' : 'ltr' }}">
                             @endif
+                        @endif
+                        @error($field)<small class="field-error" id="e-{{ $field }}">{{ $message }}</small>@enderror
+                        @if ($field === 'passport_no' && ($errors->has('passport_no') || old('passport_confirmed') || (! $new && $record->issues->contains('code', \App\Enums\IssueCode::PassportFormat))))
+                            <label class="choice"><input type="checkbox" name="passport_confirmed" value="1" @checked(old('passport_confirmed'))> {{ __('I saw the passport, and it shows exactly this number') }}</label>
                         @endif
                         @isset($lines[$field])<small>{{ $record->is_added ? __('Typed') : __('In the file') }}: <bdi class="value">{{ $lines[$field]->before ?? __('empty') }}</bdi></small>@endisset
                         @if (in_array($field, ['passport_expires', 'birth_date'], true))<small data-check="{{ $field }}" role="status"></small>@endif

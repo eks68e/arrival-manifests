@@ -64,7 +64,7 @@ class RecordController extends Controller
         foreach (array_diff(PersonAdder::FIELDS, ['name_ar', 'mobile']) as $field) {
             $rules[$field][0] = 'required';
         }
-        $values = $request->validate($rules, [], RecordAudit::fields()) + array_fill_keys(PersonAdder::FIELDS, null);
+        $values = $request->validate($rules + ['passport_confirmed' => ['nullable', 'boolean']], [], RecordAudit::fields()) + array_fill_keys(PersonAdder::FIELDS, null);
         $reason = $this->reason($request);
 
         if ($group->office->currentImport?->stage === ListStage::Approved) {
@@ -157,6 +157,7 @@ class RecordController extends Controller
             'birth_date' => ['nullable', 'date_format:Y-m-d'],
             'nationality' => ['nullable', Rule::in(array_keys(Countries::names()))],
             'mobile' => ['nullable', 'string', 'max:30'],
+            'passport_confirmed' => ['nullable', 'boolean'],
             'group' => ['nullable', Rule::exists('groups', 'code')->where('office_id', $officeId)],
         ];
     }

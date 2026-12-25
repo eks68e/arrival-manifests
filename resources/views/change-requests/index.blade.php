@@ -18,8 +18,8 @@
                 @php($isNew = $change->kind === \App\Enums\ChangeKind::Add)
                 @php($current = match (true) { $isNew => [], $change->kind === \App\Enums\ChangeKind::Places => ['capacity' => $change->group->capacity], default => $corrector->current($change->record) })
                 <table>
-                    <tr><th>{{ __('Value') }}</th>@if ($change->answerer === null && ! $isNew)<th>{{ __('Now') }}</th>@endif<th>{{ __('Requested') }}</th></tr>
-                    @foreach ($change->changes as $field => $value)<tr><td>{{ $field === 'capacity' ? __('Capacity') : \App\Audit\RecordAudit::fields()[$field] }}</td>@if ($change->answerer === null && ! $isNew)<td><bdi>{{ $current[$field] ?? __('empty') }}</bdi></td>@endif<td><bdi>{{ $value === '' || $value === null ? __('empty') : $value }}</bdi></td></tr>@endforeach
+                    <thead><tr><th scope="col">{{ __('Value') }}</th>@if ($change->answerer === null && ! $isNew)<th scope="col">{{ __('Now') }}</th>@endif<th scope="col">{{ __('Requested') }}</th></tr></thead>
+                    @foreach ($change->changes as $field => $value)<tr><td>{{ \App\Audit\RecordAudit::labels()[$field] }}</td>@if ($change->answerer === null && ! $isNew)<td><bdi>{{ $current[$field] ?? __('empty') }}</bdi></td>@endif<td><bdi>{{ $value === '' || $value === null ? __('empty') : ($field === 'passport_confirmed' ? __('Yes') : $value) }}</bdi></td></tr>@endforeach
                 </table>
             @endif
             <p><strong>{{ __('Reason') }}:</strong> <bdi>{{ $change->reason }}</bdi> <span class="muted">(<bdi>{{ $change->requester->username }}</bdi>)</span></p>

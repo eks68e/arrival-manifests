@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Approval\DisputeDesk;
+use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Models\ChangeRequest;
 use App\Models\ImportRecord;
@@ -11,6 +12,7 @@ use App\Models\OpenDispute;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
@@ -133,6 +135,29 @@ class TwoOfficesTest extends TestCase
 
         $this->settle($this->nho)->assertSessionHasNoErrors();
         $this->assertTrue($this->record('NHO', 'Line 35')->status->isConfirmed());
+    }
+
+    public function test_the_last_day_also_protects_the_list_the_pilgrim_would_join(): void
+    {
+        $this->claim($this->nho, 'nho');
+        $this->answer('nho-supervisor', 'forward', ChangeRequest::sole());
+        $this->settle($this->nho);
+        foreach ($this->apo->import->openProblems()->get() as $other) {
+            $this->actingAs($this->user('apo-entry'))->post(route('records.remove', $other), ['reason' => 'Does not travel']);
+        }
+        $this->apo->import->forceFill(['stage' => ListStage::Approved])->save();
+
+        // The office that lost brings new proof, but its own flight lands in five hours.
+        $this->travelTo(Carbon::parse($this->apo->group->arrives_at_makkah, 'Asia/Riyadh')->subHours(5));
+        $this->claim($this->apo, 'apo');
+        $this->answer('apo-supervisor', 'forward', ChangeRequest::latest('id')->first());
+        $this->settle($this->apo)->assertSessionHasErrors('action');
+        $this->assertSame(RecordStatus::Refused, $this->apo->fresh()->status);
+
+        // Three days before, the same decision is possible.
+        $this->travelTo(Carbon::parse($this->apo->group->arrives_at_makkah, 'Asia/Riyadh')->subDays(3));
+        $this->settle($this->apo)->assertSessionHasNoErrors();
+        $this->assertTrue($this->apo->fresh()->status->isConfirmed());
     }
 
     /** @return list<RecordStatus> */

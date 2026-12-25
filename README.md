@@ -90,7 +90,7 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - **A pilgrim on the lists of two offices** (`app/Approval/DisputeWatch.php`, `PilgrimClaims.php`, `DisputeDesk.php`): both offices and operations get a notice. Data entry of each office checks the details and sends a request with the reason and, if there is one, a document. The supervisor passes it on, and operations compares both sides and decides. The pilgrim waits until then, and operations can only choose an office whose request has arrived. Each office sees its own record and that "another office" listed the passport, without its name, data or request.
 - **An approved list can be changed until 24 hours before the flight arrives**, in Makkah time. After that nobody can ask, pass on or agree, and operations cannot take a person off it. Later flights of the same list stay open. We know when a flight arrives, not when it leaves.
 - Another office's new file can never change an approved list. The newcomer waits.
-- Every decision is in the `decisions` table: who, their role, when, what and why. The application refuses to change or delete one.
+- Every decision is in the `decisions` table: who, their role, when, what and why. The application and the database both refuse to change or delete one.
 
 ### A wrong file
 
@@ -98,7 +98,7 @@ Data entry can delete the current file while the list is with the office, from "
 
 ### Large files
 
-A file over 200 KB (about 1,500 people) is imported in the background: the person sees a waiting page, can go on working and gets a notice at the end. Nothing extra has to be started. Each large file starts its own worker (`app/Importing/UploadQueue.php`), and if none comes within 20 seconds the waiting page does the work itself. On a server with permanent `php artisan queue:work` processes, set `QUEUE_START_WORKER=false`. The size is `IMPORT_AT_ONCE_BYTES`.
+A file over 200 KB (about 1,500 people) is imported in the background: the person sees a waiting page, can go on working and gets a notice at the end. Nothing extra has to be started. Each large file starts its own worker (`app/Importing/UploadQueue.php`), and if none comes within 20 seconds the waiting page offers a button that does the work at once. On a server with permanent `php artisan queue:work` processes, set `QUEUE_START_WORKER=false`. The size is `IMPORT_AT_ONCE_BYTES`.
 
 After pulling this version over an older one, run `php artisan migrate`.
 
@@ -136,7 +136,12 @@ Behind the normal checks there is a second line of defence, tested in `tests/Fea
 
 - **Sensitive fields are not mass assignable:** a person's role and office, the stage of a list and the state of a record are each set in one place only.
 - **The database refuses unknown values** for roles, stages, states, sex and more, and a group without places. SQLite cannot add a `CHECK` to an existing table, so triggers do it there.
-- **One person can upload 10 files a minute.**
+- **Two people at the same moment** cannot give an office two current lists, two large files on their way, or two people at one place of a list. The database has a rule for each.
+- **The history takes new rows only.** Triggers refuse to change or delete a row of `decisions` and `status_changes`.
+- **One person can upload 10 files a minute.** After 30 wrong logins an address has to wait, whichever accounts it tried.
+- **Uploaded files and documents are encrypted** with `APP_KEY` (`app/Support/PrivateFiles.php`), so keep that key with every backup. The values in the database are not encrypted, because names and passports are searched there.
+- **The browser runs only our own scripts** (`app/Http/Middleware/ProtectPages.php`), and a new password logs out every other session.
+- **Logins, imports and approvals are logged** with a number for the request, the person and the office, and never with a name or a passport.
 - **Repeated queries and misspelt fields stop the page while developing.** A field that may not be set raises an error in production too, instead of being dropped silently.
 
 ## Regression tests

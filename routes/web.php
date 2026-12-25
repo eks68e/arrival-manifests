@@ -70,6 +70,8 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::post('/imports/columns', [ColumnController::class, 'store'])->middleware('throttle:uploads')->name('imports.columns.store');
     Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
     Route::get('/uploads/{upload}', [UploadController::class, 'show'])->name('uploads.show');
+    Route::get('/uploads/{upload}/status', [UploadController::class, 'status'])->name('uploads.status');
+    Route::post('/uploads/{upload}/now', [UploadController::class, 'importNow'])->name('uploads.now');
     Route::delete('/imports/{import}', [ImportController::class, 'destroy'])->name('imports.destroy');
 
     Route::controller(ListStageController::class)->prefix('/imports/{import}')->name('lists.')->group(function () {

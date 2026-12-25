@@ -5,10 +5,13 @@ namespace App\Providers;
 use App\Enums\Role;
 use App\Models\User;
 use App\Support\Navigation;
+use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -24,6 +27,15 @@ class AppServiceProvider extends ServiceProvider
         // While developing, stop on repeated queries and misspelt fields.
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::preventAccessingMissingAttributes(! $this->app->isProduction());
+
+        // A date that is counted from never changes itself, so one page cannot move a date for the next line.
+        Date::use(CarbonImmutable::class);
+
+        // migrate:fresh and the like would delete every pilgrim.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // ProtectPages gives each answer its own number. A page made outside a request has none.
+        View::share('nonce', '');
 
         // Every list uses our own page links, also when a view forgets to name them.
         Paginator::defaultView('pagination');

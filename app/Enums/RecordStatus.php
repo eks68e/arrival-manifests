@@ -11,6 +11,15 @@ enum RecordStatus: string
     case Duplicate = 'duplicate';
     case Removed = 'removed';
 
+    /** Somebody still has to look at these. */
+    public const OPEN = [self::Waiting, self::Refused];
+
+    /** Only these become pilgrims. */
+    public const CONFIRMED = [self::Accepted, self::Fixed];
+
+    /** Kept, but not people of the list. */
+    public const NOT_COUNTED = [self::Duplicate, self::Removed];
+
     public function label(): string
     {
         return match ($this) {
@@ -26,6 +35,6 @@ enum RecordStatus: string
     /** Only confirmed records become pilgrims. */
     public function isConfirmed(): bool
     {
-        return $this === self::Accepted || $this === self::Fixed;
+        return in_array($this, self::CONFIRMED, true);
     }
 }

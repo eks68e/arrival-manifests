@@ -69,7 +69,7 @@ class UserController extends Controller
     /** The same form for a new and an existing account. */
     private function form(User $user): View
     {
-        return view('users.form', ['user' => $user, 'roles' => Role::cases(), 'offices' => Office::orderBy('id')->get()]);
+        return view('users.form', ['user' => $user, 'roles' => Role::cases(), 'offices' => Office::orderBy('number')->get()]);
     }
 
     /**

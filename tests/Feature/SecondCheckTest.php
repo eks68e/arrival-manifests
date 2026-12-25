@@ -55,6 +55,9 @@ class SecondCheckTest extends TestCase
         $set = fn (ImportRecord $record, array $values) => fn () => DB::table('import_records')->where('id', $record->id)->update($values);
         $this->assertTrue($person->status->isConfirmed());
 
+        // The database protects the history of a person, so losing one takes even more than a mistake in our code.
+        DB::unprepared('DROP TRIGGER status_changes_no_delete');
+
         $mistakes = [
             'another name' => $set($person, ['name' => 'Somebody Else']),
             'one letter of a name' => $set($person, ['name' => substr($person->name, 0, -1)]),
@@ -85,8 +88,9 @@ class SecondCheckTest extends TestCase
                 // Two people of NHO-G2 change places, everything else fits together.
                 [$first, $last] = array_map(fn ($line) => $list->records()->firstWhere('source_ref', $line), ['Line 54', 'Line 104']);
                 [$firstPosition, $lastPosition] = [$first->position, $last->position];
-                $first->update(['position' => $lastPosition]);
+                $first->update(['position' => 0]); // two rows can never share a position
                 $last->update(['position' => $firstPosition]);
+                $first->update(['position' => $lastPosition]);
             },
             'an overfull group' => fn () => TravelGroup::whereKey($person->group_id)->update(['capacity' => 3]),
         ];

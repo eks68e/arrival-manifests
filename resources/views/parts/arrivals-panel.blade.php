@@ -31,7 +31,7 @@
     </div>
     <div class="found-line"><p aria-live="polite" data-summary></p><button type="button" class="plain" data-reset hidden>{{ __('Show everything') }}</button></div>
     <div class="scroll flat"><table>
-        <thead><tr><th>{{ __('Arrival (Makkah time)') }}</th><th>{{ __('Office') }}</th><th>{{ __('Flight') }}</th><th class="n">{{ __('Places') }}</th>@foreach ($labels as $state => $label)<th class="n" data-column="{{ $state }}">{{ $label }}</th>@endforeach</tr></thead>
+        <thead><tr><th scope="col">{{ __('Arrival (Makkah time)') }}</th><th scope="col">{{ __('Office') }}</th><th scope="col">{{ __('Flight') }}</th><th scope="col" class="n">{{ __('Places') }}</th>@foreach ($labels as $state => $label)<th scope="col" class="n" data-column="{{ $state }}">{{ $label }}</th>@endforeach</tr></thead>
         <tbody>
             @foreach ($arrivals->flights as $flight)
                 @php($group = $flight['group'])
@@ -49,7 +49,7 @@
         </tbody>
     </table></div>
 </section>
-<script>
+<script nonce="{{ $nonce }}">
     (() => {
         const panel = document.getElementById('arrivals'), all = selector => [...panel.querySelectorAll(selector)];
         const rows = all('[data-row]').map(row => ({ row, date: row.dataset.date, office: row.dataset.office, counts: JSON.parse(row.dataset.counts) }));

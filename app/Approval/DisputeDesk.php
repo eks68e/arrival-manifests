@@ -17,6 +17,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as Rows;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /** Passports that more than one office lists. Operations sees both sides and decides, once an office has sent its request. */
 class DisputeDesk
@@ -52,7 +53,7 @@ class DisputeDesk
     public function ofOffice(int $officeId): Rows
     {
         return ImportRecord::where('office_id', $officeId)->whereIn('passport_no', OpenDispute::select('passport_no'))
-            ->whereRelation('import', 'is_current', true)->whereNotIn('status', [RecordStatus::Duplicate, RecordStatus::Removed])
+            ->whereRelation('import', 'is_current', true)->whereNotIn('status', RecordStatus::NOT_COUNTED)
             ->with(['group', 'import'])->orderBy('position')->get();
     }
 
@@ -71,7 +72,7 @@ class DisputeDesk
             if (! $requests->contains('office_id', $officeId)) {
                 throw new NotAllowedNow(__('This office has not sent a request for the pilgrim yet. The person waits until it does.'));
             }
-            $this->assertInTime($rows->where('office_id', '!=', $officeId));
+            $this->assertInTime($rows, $officeId);
 
             PassportRuling::where('passport_no', $passport)->update(['travels' => false]);
             foreach ($rows->unique('office_id') as $row) {
@@ -83,6 +84,8 @@ class DisputeDesk
             }
 
             $this->reconciler->run($chosen->import);
+
+            Log::info('A pilgrim of two offices was settled.', ['offices' => $rows->pluck('office_id')->unique()->values()->all()]);
 
             // Operations' reason may name both offices, so it is kept in a decision no office can see.
             $this->log->record(DecisionAction::DisputeSettled, $by, $reason, details: [['field' => 'passport_no', 'old' => $passport, 'new' => $chosen->office->code]]);
@@ -101,14 +104,16 @@ class DisputeDesk
     }
 
     /**
-     * A decision may not take somebody off an approved list in the last 24 hours before the flight.
+     * A decision may not take somebody off an approved list, or put somebody on it, in the last 24 hours before the flight.
      *
-     * @param  Rows<int, ImportRecord>  $losing
+     * @param  Rows<int, ImportRecord>  $rows
      */
-    private function assertInTime(Rows $losing): void
+    private function assertInTime(Rows $rows, int $chosenOffice): void
     {
-        foreach ($losing as $row) {
-            if ($row->import->stage === ListStage::Approved && $row->status->isConfirmed() && $row->group?->changesAreClosed()) {
+        foreach ($rows as $row) {
+            $changes = $row->status->isConfirmed() !== ($row->office_id === $chosenOffice);
+
+            if ($changes && $row->import->stage === ListStage::Approved && $row->group?->changesAreClosed()) {
                 throw new NotAllowedNow(__('The pilgrim is on an approved list and the flight is less than :hours hours away, so this list can no longer change.', ['hours' => Group::CHANGES_CLOSE_HOURS]));
             }
         }
@@ -124,7 +129,7 @@ class DisputeDesk
     {
         return ImportRecord::whereIn('passport_no', $passports)
             ->whereRelation('import', 'is_current', true)
-            ->whereNotIn('status', [RecordStatus::Duplicate, RecordStatus::Removed])
+            ->whereNotIn('status', RecordStatus::NOT_COUNTED)
             ->with(['office', 'group', 'import', 'issues'])->orderBy('office_id')->get()->groupBy('passport_no');
     }
 }

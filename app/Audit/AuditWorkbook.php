@@ -118,7 +118,7 @@ class AuditWorkbook
     private function problems(XlsxFile $file, Collection $records): void
     {
         $rows = [];
-        foreach ($records->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused]) as $record) {
+        foreach ($records->whereIn('status', RecordStatus::OPEN) as $record) {
             foreach ($record->issues as $issue) {
                 $rows[] = [
                     __($record->office->name), SourceRef::label($record->source_ref), $record->name, $record->passport_no,

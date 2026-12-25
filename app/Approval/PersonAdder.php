@@ -13,7 +13,6 @@ use App\Importing\ManifestImporter;
 use App\Models\Group;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
-use App\Models\RecordIssue;
 use App\Models\User;
 use App\Support\SourceRef;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +74,7 @@ class PersonAdder
             'source_ref' => "Added by hand {$number}",
             'raw' => $clean->source->raw,
             'is_added' => true,
+            'passport_confirmed' => ! empty($input['passport_confirmed']),
         ] + $clean->values);
         $record->changes()->createMany($clean->changes);
         $this->reconciler->run($list);
@@ -94,14 +94,12 @@ class PersonAdder
     public function check(ManifestImport $list, Group $group, array $input): CleanRow
     {
         $this->assertHasPlace($group);
-        $clean = $this->importer->cleanTyped($list->office, ['group' => $group->code] + $input);
+        $clean = $this->importer->cleanTyped($list->office, ['group' => $group->code] + $input, ! empty($input['passport_confirmed']));
 
         foreach ($clean->issues as $issue) {
-            throw ValidationException::withMessages([RecordCorrector::fieldOf($issue) ?? 'name' => (new RecordIssue(['detail' => $issue['detail'], 'params' => $issue['params']]))->message()]);
+            throw ValidationException::withMessages([RecordCorrector::fieldOf($issue) ?? 'name' => RecordCorrector::messageOf($issue)]);
         }
-        if (trim((string) ($input['mobile'] ?? '')) !== '' && $clean->values['mobile'] === null) {
-            throw ValidationException::withMessages(['mobile' => __('This mobile number cannot be read. Write it with the country code, for example +62.')]);
-        }
+        RecordCorrector::assertMobileIsRead($clean, $input['mobile'] ?? null);
 
         $this->assertNotListed($list, $clean->values['passport_no']);
 
@@ -115,7 +113,7 @@ class PersonAdder
     public function hasPlace(Group $group): bool
     {
         return $group->capacity > ImportRecord::where('group_id', $group->id)->whereRelation('import', 'is_current', true)
-            ->where(fn ($query) => $query->whereIn('status', [RecordStatus::Accepted, RecordStatus::Fixed])
+            ->where(fn ($query) => $query->whereIn('status', RecordStatus::CONFIRMED)
                 ->orWhereHas('issues', fn ($issues) => $issues->where('code', IssueCode::GroupOverCapacity)))
             ->count();
     }

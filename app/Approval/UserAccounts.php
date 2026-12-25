@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 
 class UserAccounts
 {
@@ -27,7 +28,7 @@ class UserAccounts
     }
 
     /** @param array{name: string, handle: string, role: Role, office_id: ?int, password: ?string, is_active: bool} $values */
-    public function create(array $values, User $by, string $reason): User
+    public function create(#[SensitiveParameter] array $values, User $by, string $reason): User
     {
         return DB::transaction(function () use ($values, $by, $reason) {
             $user = (new User)->forceFill($this->withUsername($values));
@@ -44,7 +45,7 @@ class UserAccounts
      *
      * @param  array<string, mixed>  $values
      */
-    public function change(User $user, array $values, User $by, string $reason): void
+    public function change(User $user, #[SensitiveParameter] array $values, User $by, string $reason): void
     {
         if ($user->is($by)) {
             throw new NotAllowedNow(__('You cannot change your own account here. Ask another administrator.'));
@@ -70,7 +71,7 @@ class UserAccounts
     }
 
     /** A new password for somebody who forgot it. Nothing else about the account changes. */
-    public function setPassword(User $user, string $password, User $by, string $reason): void
+    public function setPassword(User $user, #[SensitiveParameter] string $password, User $by, string $reason): void
     {
         if ($user->is($by)) {
             throw new NotAllowedNow(__('You cannot change your own account here. Ask another administrator.'));
@@ -85,7 +86,7 @@ class UserAccounts
     }
 
     /** The only thing people may change on their own account. */
-    public function changeOwnPassword(User $user, string $password, string $currentSession): void
+    public function changeOwnPassword(User $user, #[SensitiveParameter] string $password, string $currentSession): void
     {
         DB::transaction(function () use ($user, $password, $currentSession) {
             $user->update(['password' => $password]);
@@ -111,7 +112,7 @@ class UserAccounts
         return ['username' => $username] + array_diff_key($values, ['handle' => 1]);
     }
 
-    /** Someone who knew the old password must not stay logged in. */
+    /** Someone who knew the old password must not stay logged in. This works at once for sessions in the database, AuthenticateSession for all others. */
     private function endOtherSessions(User $user, ?string $except = null): void
     {
         if (config('session.driver') === 'database') {

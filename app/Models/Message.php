@@ -25,16 +25,6 @@ class Message extends Model
     }
 
     /**
-     * Who it is for.
-     *
-     * @return BelongsTo<User, $this>
-     */
-    public function recipient(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'recipient_id');
-    }
-
-    /**
      * Everything two people wrote to each other.
      *
      * @param  Builder<Message>  $query

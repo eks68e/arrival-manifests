@@ -31,7 +31,7 @@
             <p class="muted">{{ __('Changing the role or the center also changes the username.') }}</p>
         </section>
     </div>
-    <script>
+    <script nonce="{{ $nonce }}">
         (() => {
             const form = document.getElementById('user-form'), preview = document.getElementById('preview');
             const update = () => {

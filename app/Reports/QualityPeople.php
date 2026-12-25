@@ -103,7 +103,7 @@ class QualityPeople
     /** @return Collection<array-key, mixed> all open problems of the chosen office, or of all offices, whatever the other filters are */
     public function allProblems(): Collection
     {
-        return $this->count($this->ofLists($this->office ? collect([$this->office]) : $this->offices)->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused]), false);
+        return $this->count($this->ofLists($this->office ? collect([$this->office]) : $this->offices)->whereIn('status', RecordStatus::OPEN), false);
     }
 
     /**
@@ -138,7 +138,7 @@ class QualityPeople
         $isFixed = $this->state === RecordStatus::Fixed->value;
         $states = match (true) {
             $without === 'state' => [RecordStatus::Waiting, RecordStatus::Refused, RecordStatus::Fixed],
-            $this->state === self::NEEDS_WORK => [RecordStatus::Waiting, RecordStatus::Refused],
+            $this->state === self::NEEDS_WORK => RecordStatus::OPEN,
             default => [RecordStatus::from($this->state)],
         };
 
@@ -149,8 +149,7 @@ class QualityPeople
                 ? $query->whereHas('changes', fn (Builder $change) => $change->where('kind', RecordChange::CORRECTION)->where('field', $this->problem))
                 : $query->whereHas('issues', fn (Builder $issue) => $issue->where('code', $this->problem)))
             ->when($this->flight !== '' && $without !== 'flight', fn (Builder $query) => $query->whereRelation('group', 'flight_no', $this->flight))
-            ->when($this->search !== '', fn (Builder $query) => $query->where(fn (Builder $any) => $any->whereLike('name', "%{$this->search}%")
-                ->orWhereLike('name_ar', "%{$this->search}%")->orWhereLike('passport_no', "%{$this->search}%")->orWhereLike('source_ref', "%{$this->search}%")));
+            ->when($this->search !== '', fn (Builder $query) => $query->search($this->search, withPlace: true));
     }
 
     /**

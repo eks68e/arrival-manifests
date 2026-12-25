@@ -71,6 +71,21 @@ class LargeFileTest extends TestCase
         $this->assertSame(1, ManifestImport::count());
     }
 
+    public function test_a_worker_that_is_stopped_halfway_does_not_leave_the_person_waiting(): void
+    {
+        Queue::fake();
+        $this->send();
+        $upload = Upload::sole();
+        $upload->forceFill(['status' => Upload::WORKING])->save();
+
+        (new ImportUploadedFile($upload->id))->failed(null);
+
+        $this->assertSame(Upload::FAILED, $upload->fresh()->status);
+        Storage::assertMissing($upload->stored_path);
+        $this->get(route('notices.index'))->assertSee('The file list.csv was not imported.');
+        $this->send()->assertSessionHasNoErrors(); // the next file is not held up
+    }
+
     public function test_what_can_be_refused_at_once_never_reaches_the_queue(): void
     {
         Queue::fake();
@@ -89,9 +104,16 @@ class LargeFileTest extends TestCase
             $this->actingAs($this->user($name))->get(route('uploads.show', $upload))->assertNotFound();
         }
 
-        // No worker came: the page itself does the work.
+        // No worker came: looking at the page changes nothing, but the person can start the work.
+        $this->actingAs($this->user('ihs-entry'))->get(route('uploads.show', $upload))->assertDontSee('Start now');
         $this->travel(21)->seconds();
-        $this->actingAs($this->user('ihs-entry'))->get(route('uploads.show', $upload))->assertRedirect(route('imports.show', ManifestImport::sole()));
+        $this->get(route('uploads.show', $upload))->assertOk()->assertSee('Start now');
+        $this->get(route('uploads.status', $upload))->assertExactJson(['status' => Upload::WAITING]);
+        $this->assertSame(0, ManifestImport::count());
+        $this->actingAs($this->user('nho-entry'))->post(route('uploads.now', $upload))->assertNotFound();
+        $this->get(route('uploads.status', $upload))->assertNotFound();
+        $this->actingAs($this->user('ihs-entry'))->post(route('uploads.now', $upload))->assertRedirect(route('uploads.show', $upload));
+        $this->get(route('uploads.show', $upload))->assertRedirect(route('imports.show', ManifestImport::sole()));
 
         // The server stopped in the middle: the office is told, and can upload again.
         $this->send($this->contents('IHS').' ');

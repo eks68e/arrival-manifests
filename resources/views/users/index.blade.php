@@ -12,7 +12,7 @@
     </section>
     <section class="scroll">
         <table>
-            <tr><th>{{ __('Username') }}</th><th>{{ __('Name') }}</th><th>{{ __('Role') }}</th><th>{{ __('Center') }}</th><th>{{ __('Account') }}</th><th></th></tr>
+            <thead><tr><th scope="col">{{ __('Username') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Role') }}</th><th scope="col">{{ __('Center') }}</th><th scope="col">{{ __('Account') }}</th><th scope="col"><span class="unseen">{{ __('Actions') }}</span></th></tr></thead>
             @forelse ($users as $user)
                 <tr><td><bdi class="short"><b>{{ $user->username }}</b></bdi></td><td><bdi>{{ $user->name }}</bdi></td><td>{{ $user->role?->label() ?? '-' }}</td><td>{{ $user->office ? $user->office->number.' - '.__($user->office->name) : '-' }}</td>
                     <td><span @class(['tag', 'accepted' => $user->is_active, 'refused' => ! $user->is_active])>{{ $user->is_active ? __('Active') : __('Stopped') }}</span></td>

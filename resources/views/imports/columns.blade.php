@@ -10,7 +10,7 @@
         <form method="post" action="{{ route('imports.columns.store') }}" id="columns">
             @csrf
             <table>
-                <tr><th>{{ __('Value') }}</th><th>{{ __('Column in your file') }}</th><th>{{ __('Examples from the file') }}</th><th>{{ __('Our reading') }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Value') }}</th><th scope="col">{{ __('Column in your file') }}</th><th scope="col">{{ __('Examples from the file') }}</th><th scope="col">{{ __('Our reading') }}</th></tr></thead>
                 @foreach ([...FileLayout::REQUIRED, ...FileLayout::OPTIONAL] as $field)
                     @php($chosen = old("columns.{$field}", $guess->columns[$field] ?? ''))
                     @php($needed = in_array($field, FileLayout::REQUIRED, true))
@@ -26,7 +26,7 @@
             <button>{{ __('The columns are right, import the file') }}</button>
         </form>
     </section>
-    <script>
+    <script nonce="{{ $nonce }}">
         (() => {
             const samples = @json($guess->samples);
             document.getElementById('columns').addEventListener('change', ({ target }) => {

@@ -1,15 +1,13 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "eks68e/arrival-manifests",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
-    "require": {
+    "description": "Imports the pilgrim lists of Hajj offices, cleans them, and leads them through an approval to the arrival reports.",
+        "require": {
         "php": "^8.4",
         "ext-iconv": "*",
         "ext-intl": "*",
-        "laravel/framework": "^13.17",
+        "laravel/framework": "^13.49",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
@@ -47,10 +45,6 @@
             "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan migrate --seed",
             "@php artisan manifests:import"
-        ],
-        "dev": [
-            "Composer\\Config::disableProcessTimeout",
-            "@php artisan dev"
         ],
         "test": [
             "@php artisan config:clear --ansi @no_additional_args",

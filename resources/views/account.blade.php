@@ -6,10 +6,10 @@
         <section>
             <h2>{{ __('Your details') }}</h2>
             <table>
-                <tr><th>{{ __('Username') }}</th><td><bdi>{{ $user->username }}</bdi></td></tr>
-                <tr><th>{{ __('Name') }}</th><td><bdi>{{ $user->name }}</bdi></td></tr>
-                <tr><th>{{ __('Role') }}</th><td>{{ $user->role?->label() }}</td></tr>
-                @if ($user->office)<tr><th>{{ __('Office') }}</th><td>{{ __($user->office->name) }}</td></tr>@endif
+                <tr><th scope="row">{{ __('Username') }}</th><td><bdi>{{ $user->username }}</bdi></td></tr>
+                <tr><th scope="row">{{ __('Name') }}</th><td><bdi>{{ $user->name }}</bdi></td></tr>
+                <tr><th scope="row">{{ __('Role') }}</th><td>{{ $user->role?->label() }}</td></tr>
+                @if ($user->office)<tr><th scope="row">{{ __('Office') }}</th><td>{{ __($user->office->name) }}</td></tr>@endif
             </table>
             <p class="muted">{{ __('Only an administrator can change these.') }}</p>
         </section>

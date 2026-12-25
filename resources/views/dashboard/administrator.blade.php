@@ -17,7 +17,7 @@
         <section class="scroll">
             <h2>{{ __('Staff of each center') }}</h2>
             <table>
-                <tr><th>{{ __('Center') }}</th><th>{{ Role::Supervisor->label() }}</th><th>{{ Role::DataEntry->label() }}</th></tr>
+                <thead><tr><th scope="col">{{ __('Center') }}</th><th scope="col">{{ Role::Supervisor->label() }}</th><th scope="col">{{ Role::DataEntry->label() }}</th></tr></thead>
                 @foreach ($offices as $office)
                     <tr><td><b>{{ $office->number }}</b> - {{ __($office->name) }}</td>
                         @foreach ([Role::Supervisor, Role::DataEntry] as $role)

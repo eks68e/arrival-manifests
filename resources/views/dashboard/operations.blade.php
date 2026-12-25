@@ -22,7 +22,7 @@
     <div class="wide-left even">
         @include('parts.places-by-flight')
         <section class="scroll"><h2>{{ __('The offices side by side') }}</h2><table>
-            <tr><th>{{ __('Office') }}</th><th class="n">{{ __('Ready') }}</th><th class="n">{{ __('Waiting') }}</th><th class="n">{{ __('Refused') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Office') }}</th><th scope="col" class="n">{{ __('Ready') }}</th><th scope="col" class="n">{{ __('Waiting') }}</th><th scope="col" class="n">{{ __('Refused') }}</th></tr></thead>
             @foreach ($centers as $center)
                 @php($all = $center->confirmed() + $center->waiting() + $center->counts['refused'])
                 <tr><td><a href="{{ route('reports.quality', ['office' => $center->office->code]) }}">{{ __($center->office->name) }}</a></td><td class="n">{{ $all ? \App\Reports\Indicators::percent($center->confirmed(), $all).'%' : '-' }}</td><td class="n">{{ $center->waiting() }}</td><td class="n">{{ $center->counts['refused'] }}</td></tr>

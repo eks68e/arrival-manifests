@@ -18,7 +18,7 @@
         </div>
         @include('parts.login-story')
     </div>
-    <script>
+    <script nonce="{{ $nonce }}">
         (() => {
             // Operations and administrators belong to no center.
             const form = document.getElementById('forgot'), center = document.getElementById('center');

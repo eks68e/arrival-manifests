@@ -90,7 +90,7 @@ class ImportController extends Controller
     public function destroy(Request $request, ManifestImport $import, FileRemover $remover): RedirectResponse
     {
         Gate::authorize('delete', $import);
-        $reason = $request->validate(['reason' => ['required', 'string', 'max:500']])['reason'];
+        $reason = $this->reason($request);
         $previous = $remover->remove($import, $request->user(), $reason, $request->boolean('restore'));
 
         return redirect()->route('imports.index')->with('message', $previous
@@ -111,8 +111,8 @@ class ImportController extends Controller
         $records = $import->records()
             ->with(['group', 'issues', 'changes', 'duplicateOf'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->when($filters['issue'] ?? null, fn ($query, $code) => $query->whereIn('status', [RecordStatus::Waiting, RecordStatus::Refused])->whereHas('issues', fn ($q) => $q->where('code', $code)))
-            ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('name_ar', "%{$q}%")->orWhereLike('passport_no', "%{$q}%")))
+            ->when($filters['issue'] ?? null, fn ($query, $code) => $query->whereIn('status', RecordStatus::OPEN)->whereHas('issues', fn ($q) => $q->where('code', $code)))
+            ->when($filters['q'] ?? null, fn ($query, $q) => $query->search($q))
             ->orderBy('position')
             ->paginate(50)
             ->withQueryString();

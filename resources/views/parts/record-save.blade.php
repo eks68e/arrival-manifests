@@ -6,7 +6,7 @@
     <textarea id="record-reason" name="reason" rows="2" maxlength="500" required placeholder="{{ __('Or write the reason') }}">{{ old('reason') }}</textarea>
     <button class="wide">{{ $button }}</button>
 </section>
-<script>
+<script nonce="{{ $nonce }}">
     (() => {
         const form = document.currentScript.closest('form'), cards = form.querySelector('.cards'), list = form.querySelector('[data-diff]');
         const words = {{ Js::from(['none' => __('Nothing changed yet.'), 'empty' => __('empty'), 'write' => __('Write it like 1975-06-12'), 'bad' => __('This date is not possible'), 'good' => __('The date is possible'), 'short' => __('Must be valid until :date or later'), 'soon' => __('Accepted with a warning: less than :months months after arrival', ['months' => \App\Models\Group::PASSPORT_WARNING_MONTHS]), 'long' => __('Valid long enough after arrival')]) }};
@@ -18,6 +18,7 @@
             return (field instanceof RadioNodeList ? [...field].find(radio => value && radio.value === value)?.parentElement.textContent.trim()
                 : field.options ? value && [...field.options].find(option => option.value === value)?.text : value) || words.empty;
         };
+        const oldest = day => `${day.slice(0, 4) - {{ \App\Importing\RowCleaner::OLDEST_AGE }}}${day.slice(4, 10)}`; // the same limit as RowCleaner
         const isDate = text => /^\d{4}-\d{2}-\d{2}$/.test(text) && !isNaN(new Date(text)) && new Date(text).toISOString().startsWith(text);
 
         const look = () => {
@@ -33,7 +34,7 @@
             form.querySelectorAll('[data-check]').forEach(note => {
                 const text = raw(note.dataset.check), box = note.closest('.value-field');
                 const [tone, message] = !text ? ['', ''] : !isDate(text) ? ['wrong', text.length < 10 ? words.write : words.bad]
-                    : note.dataset.check === 'birth_date' ? (text >= (trip.arrival ?? new Date().toISOString()) || +text.slice(0, 4) < new Date().getFullYear() - 110 ? ['wrong', words.bad] : ['right', words.good])
+                    : note.dataset.check === 'birth_date' ? (text > (trip.arrival ?? new Date().toISOString()) || text < oldest(trip.arrival ?? new Date().toISOString()) ? ['wrong', words.bad] : ['right', words.good])
                     : !trip.until ? ['', ''] : text < trip.until ? ['wrong', words.short.replace(':date', `\u2066${trip.until}\u2069`)] : text < trip.safe ? ['soon', words.soon] : ['right', words.long];
                 note.className = tone; note.textContent = message;
                 box.classList.toggle('good', tone === 'right' && text !== box.dataset.now);

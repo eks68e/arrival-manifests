@@ -1,5 +1,5 @@
 <table>
-    <tr><th>{{ __('When (Makkah time)') }}</th><th>{{ __('Who') }}</th><th>{{ __('Decision') }}</th><th>{{ __('Details') }}</th><th>{{ __('Reason') }}</th></tr>
+    <thead><tr><th scope="col">{{ __('When (Makkah time)') }}</th><th scope="col">{{ __('Who') }}</th><th scope="col">{{ __('Decision') }}</th><th scope="col">{{ __('Details') }}</th><th scope="col">{{ __('Reason') }}</th></tr></thead>
     @forelse ($decisions as $decision)
         <tr>
             <td><bdi class="short">{{ $decision->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></td>

@@ -1,7 +1,7 @@
 @php
     use App\Enums\{ListStage, RecordStatus};
     $list = $record->import;
-    $counted = ! in_array($record->status, [RecordStatus::Duplicate, RecordStatus::Removed], true);
+    $counted = ! in_array($record->status, RecordStatus::NOT_COUNTED, true);
 @endphp
 @if ($request)
     <section class="callout"><h2>{{ __('A request is waiting for an answer') }}</h2>
