@@ -140,7 +140,8 @@ class RawFile
             str_starts_with($contents, "\xFF\xFE") => UConverter::transcode(substr($contents, 2), 'UTF-8', 'UTF-16LE'),
             str_starts_with($contents, "\xEF\xBB\xBF") => substr($contents, 3),
             preg_match('//u', $contents) === 1 => $contents,
-            default => UConverter::transcode($contents, 'UTF-8', 'windows-1256'),
+            // Windows-1256 by its exact name: "windows-1256" has two meanings here, and PHP 8.4 stops with a warning.
+            default => UConverter::transcode($contents, 'UTF-8', 'ibm-9448_X100-2005'),
         };
     }
 
