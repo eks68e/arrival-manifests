@@ -41,7 +41,7 @@ class ApplyPassportRule extends Command
                 $this->line("{$list->office->code}: {$tooSoon->count()} passports are not valid long enough.");
             }
 
-            $lists->isEmpty() || $reconciler->run($lists->first());
+            $lists->isEmpty() || $reconciler->run($lists->first(), everyOffice: true);
         });
 
         return self::SUCCESS;

@@ -62,12 +62,20 @@ Each record has one state: **accepted, fixed, waiting, refused, repeated** or **
 
 ## 4. 300 offices and 1.5 million pilgrims
 
-That is about 5,000 people per office. **Today's version would not hold.** Each upload and correction compares the current lists of *all* offices again, inside the request. On a laptop, a file of 3,000 people takes about 5 seconds, and that time grows with the whole database. In this order I would:
+That is about 5,000 people per office. Two steps are built, because one file of 6,000 people was already slow:
 
-1. **Compare only what is affected:** the uploading office, and the other offices' rows with the same passports, found by index. Work then grows with the file, not with the season.
-2. **Import in a queue.** The upload answers at once and workers do the rest, one job per office at a time.
+1. **Compare only what is affected (built).** Only the office itself and those that share a passport with it. A test makes random changes and checks that comparing everybody gives the same answer.
+2. **Import large files in the background (built).** One file at a time for each office. Small files still finish at once.
+
+| On one laptop | Before | Now |
+|---|---|---|
+| Answer after uploading 6,000 people | 12.7 s | 0.3 s, finished after 9 s |
+| One correction in an office of 200, next to a list of 6,000 | about 2 s | 0.1 s |
+
+**300 offices together would still not hold.** Others can wait some seconds during a large import, and 1.5 million has not been tried. Next, in this order:
+
 3. **Move from SQLite to PostgreSQL.** SQLite allows one writer at a time.
-4. **Save rows in batches and prepare the report totals** when a list changes.
+4. **Prepare the report totals** when a list changes.
 5. **Keep files in object storage** and split the data by season.
 6. **Help the people too.** Sort 300 lists by arrival date and problems, and give each reviewer their own offices.
 
@@ -79,7 +87,7 @@ The states, the approval steps and the rule "never guess" stay the same.
 
 | Left out | Why | When it is needed |
 |---|---|---|
-| Points 1 and 2 of section 4 | Three files import in seconds | Before many offices upload daily |
+| Points 3 to 6 of section 4 | Three offices do not need them | Before many offices upload daily |
 | Encryption, two-step login | All people in these files are made up | **Before the first real pilgrim** |
 | Excel files, JSON from new offices | Excel can save as CSV | When offices ask for it |
 | E-mail and SMS | The site shows a notice for each step | When people open the site rarely |
@@ -93,4 +101,4 @@ The states, the approval steps and the rule "never guess" stay the same.
 
 **Known limits.** A wrong value that looks normal, such as a birth year one off, cannot be found from the file alone; only somebody with the passport sees it. The history of decisions is protected by the application, not yet by the database.
 
-**Next, in this order:** encryption and a deletion date for passport data, then points 1 and 2 of section 4. With real offices I would first watch which mistakes they send most, and give them a template that prevents those.
+**Next, in this order:** encryption and a deletion date for passport data, then PostgreSQL and the rest of section 4. With real offices I would first watch which mistakes they send most, and give them a template that prevents those.

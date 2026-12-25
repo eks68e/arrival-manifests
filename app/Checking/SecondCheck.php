@@ -27,6 +27,9 @@ class SecondCheck
 
     private const OPTIONAL = ['name_ar', 'mobile'];
 
+    /** @var array<int, array<string, array<string, true>>> what was changed, by record, field and kind */
+    private array $notes = [];
+
     /** @var list<array{place: string, field: ?string, problem: string}> */
     private array $differences = [];
 
@@ -37,7 +40,7 @@ class SecondCheck
     /** @return array{records: int, values: int, unproven: int, differences: list<array{place: string, field: ?string, problem: string}>} */
     public function run(ManifestImport $list, string $contents): array
     {
-        $this->differences = [];
+        $this->differences = $this->notes = [];
         $this->proven = $this->unproven = 0;
 
         $records = $list->records()->with(['changes', 'issues', 'group', 'duplicateOf'])->orderBy('position')->get();
@@ -143,7 +146,7 @@ class SecondCheck
             return; // A person decided this. The decision log says who, when and why.
         }
 
-        $isNoted = $record->changes->contains('field', $field);
+        $isNoted = isset($this->notes($record)[$field]);
 
         if ($saved === null) {
             $isExplained = in_array($field, self::OPTIONAL, true) ? $isNoted || ValueCheck::isEmpty($sent) : $this->isAsked($record, $field);
@@ -275,7 +278,24 @@ class SecondCheck
 
     private function isManual(ImportRecord $record, string $field): bool
     {
-        return $record->changes->contains(fn (RecordChange $change) => $change->field === $field && $change->kind === RecordChange::MANUAL);
+        return isset($this->notes($record)[$field][RecordChange::MANUAL]);
+    }
+
+    /**
+     * The changes of a record by field and kind. Looked up for every value, so sorted once.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private function notes(ImportRecord $record): array
+    {
+        if (! isset($this->notes[$record->id])) {
+            $this->notes[$record->id] = [];
+            foreach ($record->changes as $change) {
+                $this->notes[$record->id][$change->field][$change->kind] = true;
+            }
+        }
+
+        return $this->notes[$record->id];
     }
 
     private function count(ImportRecord $record, string $field, ?bool $agrees): void

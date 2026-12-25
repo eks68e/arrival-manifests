@@ -10,9 +10,9 @@ use App\Models\Group as TravelGroup;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Pilgrim;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Group;
 use ReflectionMethod;
@@ -106,9 +106,11 @@ class SecondCheckTest extends TestCase
         $this->import('NHO');
         $before = [ManifestImport::count(), ImportRecord::count(), Pilgrim::where('is_active', true)->count()];
 
-        // As if the code read one name wrongly.
-        Event::listen('eloquent.creating: '.ImportRecord::class, function (ImportRecord $record) {
-            $record->name = $record->source_ref === 'Line 20' ? 'Read Wrongly' : $record->name;
+        // As if the code read one name wrongly: changed in the database itself, right after the rows are saved.
+        DB::listen(function (QueryExecuted $query) {
+            if (str_starts_with($query->sql, 'insert into "import_records"')) {
+                DB::table('import_records')->where('manifest_import_id', ManifestImport::max('id'))->where('source_ref', 'Line 20')->update(['name' => 'Read Wrongly']);
+            }
         });
 
         try {

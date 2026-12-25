@@ -96,6 +96,12 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 
 Data entry can delete the current file while the list is with the office, from "Lists and upload" or from the list itself. A reason is required. If the file replaced an earlier one, the earlier list can come back with the work done on it. The people of a deleted file count nowhere, but the file, who deleted it and why stay in the history (`app/Importing/FileRemover.php`, tested in `tests/Feature/DeleteFileTest.php`).
 
+### Large files
+
+A file over 200 KB (about 1,500 people) is imported in the background: the person sees a waiting page, can go on working and gets a notice at the end. Nothing extra has to be started. Each large file starts its own worker (`app/Importing/UploadQueue.php`), and if none comes within 20 seconds the waiting page does the work itself. On a server with permanent `php artisan queue:work` processes, set `QUEUE_START_WORKER=false`. The size is `IMPORT_AT_ONCE_BYTES`.
+
+After pulling this version over an older one, run `php artisan migrate`.
+
 ## Notices, messages and dashboards
 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
@@ -175,7 +181,7 @@ It uses no code of `app/Importing`, because the same mistake twice would look li
 
 `tests/Feature/AccuracyTest.php` makes files with a random layout (order and language of the columns, separator, date format, encoding) and plants 20 kinds of mistakes. `tests/Support/RandomFile.php` knows the right answer for each line and uses no code of the application. The same test holds strange values, such as the name "???" or an expiry in 2099.
 
-Import time for one file in a database that already holds the smaller ones: 200 people 0.3 s, 1,000 people 1.2 s, 3,000 people 3.9 s, 8,000 people 10 s. This was measured before the second check, which adds about half (3,000 people now take 5.1 s). Every upload and correction compares the current lists of all offices again, so this time grows with the whole database and not only with the file. For 300 offices, compare only the offices that share a passport and run it in a queue. One Excel file of the audit log holds 6,000 people at most.
+Import time, second check included: 6,000 people 7.3 s (12.7 s before rows were saved in batches). A correction takes 0.1 s in an office of 200 people and 1.5 s in one of 6,000, because an office is always compared as a whole. One Excel file of the audit log holds 6,000 people at most.
 
 ## Performance test
 
@@ -194,6 +200,6 @@ Measured on one 8-core Windows laptop, Apache with PHP 8.6, the three real files
 
 Open each page once before measuring on Windows. The first visit prepares a page and saves it, and when 20 people do that in the same second, Windows refuses some of them (`rename(): Access is denied`). In two runs 26 and 37 of about 2,000 requests failed in the first two seconds and none after that. `view:cache` does not help on Windows, because Laravel saves the page under a path with `\` and looks for it under one with `/`.
 
-The cause was "database is locked": every page saves its session, and SQLite blocked readers during a write. `config/database.php` now uses WAL, waits up to 5 seconds for a lock and starts transactions as writers. `php artisan serve` handles one request at a time, so do not measure with it.
+The cause was "database is locked": every page saves its session, and SQLite blocked readers during a write. `config/database.php` now uses WAL, waits up to 20 seconds for a lock and starts transactions as writers. `php artisan serve` handles one request at a time, so do not measure with it.
 
 With WAL, the newest data can be in `database.sqlite-wal`. Copy it together with `database.sqlite`, or stop the site first.

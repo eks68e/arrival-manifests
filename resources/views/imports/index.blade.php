@@ -5,7 +5,9 @@
     @can('upload', \App\Models\ManifestImport::class)
         <section>
             <h2>{{ __('Upload a file') }}: {{ __(auth()->user()->office->name) }}</h2>
-            @if ($uploadBlocked)
+            @if ($onItsWay)
+                <p>{{ __('This file is still being imported:') }} @if ($onItsWay->user_id === auth()->id())<a href="{{ route('uploads.show', $onItsWay) }}"><bdi>{{ $onItsWay->filename }}</bdi></a>@else<bdi>{{ $onItsWay->filename }}</bdi>@endif</p>
+            @elseif ($uploadBlocked)
                 <p>{{ __('This list cannot be changed now. Its stage is: :stage.', ['stage' => $uploadBlocked->label()]) }}</p>
             @else
                 <p class="muted">{{ __('A new file replaces the whole current list of your office, so it must contain all of its pilgrims.') }}</p>

@@ -59,26 +59,13 @@ class ManifestImporter
      */
     public function import(Office $office, string $contents, string $filename, ?User $by = null, bool $replaceManualWork = false, ?FileLayout $confirmed = null): ManifestImport
     {
+        if ($same = $this->sameAsCurrent($office, $contents)) {
+            return $same;
+        }
+
+        $this->assertReady($office, $contents, $replaceManualWork, $confirmed);
+
         $hash = hash('sha256', $contents);
-        $current = $office->currentImport()->first();
-
-        // The same file is read again when operations has added a group that was unknown the first time.
-        if ($current?->sha256 === $hash && ! ($current->stage->isEditable() && $this->hasNewGroups($current))) {
-            return $current;
-        }
-
-        if ($current) {
-            $this->workflow->assertEditable($current);
-
-            if (! $replaceManualWork && $this->hasManualWork($current)) {
-                throw new ImportFailed(__('People have corrected, added or taken off records in the current list. A new file replaces that work. Tick the box to confirm.'));
-            }
-        }
-
-        if ($office->groups()->doesntExist()) {
-            throw new ImportFailed(__('Operations has not added the groups of your office yet. Ask them first, because every pilgrim needs a group.'));
-        }
-
         $layout = $confirmed ?? $this->layoutFor($office, $contents);
         $file = self::parserFor($office, $layout)->parse($contents);
 
@@ -120,6 +107,42 @@ class ManifestImporter
 
             return $import;
         });
+    }
+
+    /** The same file is read again when operations has added a group that was unknown the first time. */
+    private function sameAsCurrent(Office $office, string $contents): ?ManifestImport
+    {
+        $current = $office->currentImport()->first();
+
+        return $current?->sha256 === hash('sha256', $contents) && ! ($current->stage->isEditable() && $this->hasNewGroups($current)) ? $current : null;
+    }
+
+    /**
+     * Everything that can be refused without reading the rows.
+     *
+     * @throws ImportFailed
+     */
+    public function assertReady(Office $office, string $contents, bool $replaceManualWork, ?FileLayout $confirmed): void
+    {
+        if ($this->sameAsCurrent($office, $contents)) {
+            return;
+        }
+
+        $current = $office->currentImport()->first();
+
+        if ($current) {
+            $this->workflow->assertEditable($current);
+
+            if (! $replaceManualWork && $this->hasManualWork($current)) {
+                throw new ImportFailed(__('People have corrected, added or taken off records in the current list. A new file replaces that work. Tick the box to confirm.'));
+            }
+        }
+
+        if ($office->groups()->doesntExist()) {
+            throw new ImportFailed(__('Operations has not added the groups of your office yet. Ask them first, because every pilgrim needs a group.'));
+        }
+
+        self::parserFor($office, $confirmed ?? $this->layoutFor($office, $contents));
     }
 
     /**
@@ -252,23 +275,35 @@ class ManifestImporter
     /** @param list<CleanRow> $rows */
     private function save(ManifestImport $import, array $rows): void
     {
-        $changes = $issues = [];
+        $records = $changes = $issues = [];
+        // Every row of one insert needs the same columns.
+        $empty = array_fill_keys(['passport_no', 'passport_expires', 'name', 'name_ar', 'sex', 'birth_date', 'nationality', 'mobile', 'group_id'], null);
 
         foreach ($rows as $index => $row) {
-            $record = ImportRecord::create([
+            $record = new ImportRecord([
                 'manifest_import_id' => $import->id,
                 'office_id' => $import->office_id,
                 'position' => $index + 1,
                 'source_ref' => $row->source->ref,
                 'raw' => $row->source->raw,
             ] + $row->values);
+            $record->updateTimestamps();
+            $records[] = $record->getAttributes() + $empty;
+        }
 
+        // In parts, because databases limit how many values one insert can hold.
+        foreach (array_chunk($records, 500) as $part) {
+            ImportRecord::insert($part);
+        }
+        $ids = $import->records()->pluck('id', 'position');
+
+        foreach ($rows as $index => $row) {
             foreach ($row->changes as $change) {
-                $changes[] = ['import_record_id' => $record->id] + $change;
+                $changes[] = ['import_record_id' => $ids[$index + 1]] + $change;
             }
             foreach ($row->issues as $issue) {
                 $issues[] = [
-                    'import_record_id' => $record->id,
+                    'import_record_id' => $ids[$index + 1],
                     'code' => $issue['code']->value,
                     'scope' => RecordIssue::RECORD,
                     'detail' => $issue['detail'],
@@ -277,7 +312,6 @@ class ManifestImporter
             }
         }
 
-        // In parts, because databases limit how many values one insert can hold.
         foreach (array_chunk($changes, 500) as $part) {
             RecordChange::insert($part);
         }

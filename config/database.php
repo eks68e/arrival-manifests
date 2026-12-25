@@ -40,7 +40,7 @@ return [
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             // Every page saves its session. With these, reading does not wait for writing (WAL),
             // and a second writer waits for its turn instead of failing with "database is locked".
-            'busy_timeout' => 5000,
+            'busy_timeout' => 20000, // an import of 6,000 people holds the lock for about 6 seconds
             'journal_mode' => 'WAL',
             'synchronous' => 'NORMAL',
             'transaction_mode' => 'IMMEDIATE',

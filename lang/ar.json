@@ -853,5 +853,16 @@
     "The file was deleted. You can upload the right one now.": "حُذف الملف. يمكنك الآن رفع الملف الصحيح.",
     "This file was deleted. It is kept for the record, and its people count nowhere.": "حُذف هذا الملف. وهو محفوظ للسجل فقط، ولا يُحسب حجاجه في أي مكان.",
     "The file of the list this request was about was deleted.": "حُذف ملف الكشف الذي يخص هذا الطلب.",
-    ":by deleted the file :file.": "حذف :by الملف :file."
+    ":by deleted the file :file.": "حذف :by الملف :file.",
+    "The file :file was imported.": "اكتمل استيراد الملف :file.",
+    "The file :file was not imported.": "لم يُستورد الملف :file.",
+    "Something went wrong in the system, and nothing was saved. Upload the file again. If it happens again, tell operations.": "حدث خطأ في النظام ولم يُحفظ شيء. ارفع الملف مرة أخرى، وإن تكرر الخطأ فأبلغ العمليات.",
+    "Another file of your office is still being imported. Wait until it is finished.": "ملف آخر لمكتبك ما زال قيد الاستيراد. انتظر حتى يكتمل.",
+    "The import of :file was interrupted, and nothing was saved. Upload it again.": "انقطع استيراد الملف :file ولم يُحفظ شيء. ارفعه مرة أخرى.",
+    "Your file is being imported": "ملفك قيد الاستيراد",
+    "The file arrived. Reading starts in a moment.": "وصل الملف، وتبدأ القراءة بعد لحظات.",
+    "The system reads the file, checks every row and compares it with the other lists.": "يقرأ النظام الملف، ويفحص كل صف، ويقارنه بالكشوف الأخرى.",
+    "This page continues by itself. You can also go on working: you get a notice when it is finished.": "تنتقل هذه الصفحة تلقائيًا عند الانتهاء. ويمكنك متابعة عملك، وسيصلك إشعار عند اكتمال الملف.",
+    "Look again": "تحديث الصفحة",
+    "This file is still being imported:": "هذا الملف ما زال قيد الاستيراد:"
 }

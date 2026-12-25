@@ -15,6 +15,12 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    // A file up to this size (about 1,500 people) is imported at once. A larger one goes to the queue.
+    'import_at_once_bytes' => (int) env('IMPORT_AT_ONCE_BYTES', 200_000),
+
+    // Start a worker with each large file. Set to false when the server keeps its own workers running.
+    'start_worker' => (bool) env('QUEUE_START_WORKER', true),
+
     /*
     |--------------------------------------------------------------------------
     | Queue Connections

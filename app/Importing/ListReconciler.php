@@ -9,18 +9,23 @@ use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Models\ImportRecord;
 use App\Models\ManifestImport;
+use App\Models\OpenDispute;
 use App\Models\PassportRuling;
 use App\Models\Pilgrim;
 use App\Models\RecordChange;
 use App\Models\RecordIssue;
 use App\Models\StatusChange;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Compares the current lists of all offices and gives every record its final state.
+ * Compares the current lists that a change can touch and gives every record in them its final state.
  *
- * It starts again from the cleaned rows each time, so the answer does not depend on
- * which office sent its file first.
+ * It starts again from the cleaned rows each time, so the answer does not depend on which office sent its file first.
+ * The work grows with the lists of the offices involved, not with the whole season. See affectedOffices().
  */
 class ListReconciler
 {
@@ -33,18 +38,33 @@ class ListReconciler
     /** @var Collection<int, ImportRecord> every row of a passport that two offices list, also the locked ones */
     private Collection $disputed;
 
+    /** @var list<int> the offices whose lists are compared again */
+    private array $offices = [];
+
+    /** @var SupportCollection<int, string> passports that two offices listed until now */
+    private SupportCollection $ended;
+
+    /** @var SupportCollection<string, bool> "passport|office" when operations decided against that office */
+    private SupportCollection $refused;
+
     public function __construct(private readonly DisputeWatch $disputes) {}
 
     /**
      * An approved list is locked: other offices' files can never change it, only operations' decisions can.
      *
+     * @param  bool  $everyOffice  compare all lists again, for a change of the rules themselves
      * @return array{added: int, updated: int, removed: int, unchanged: int} pilgrims of the office that caused this
      */
-    public function run(ManifestImport $cause): array
+    public function run(ManifestImport $cause, bool $everyOffice = false): array
     {
         $this->issues = $this->duplicateOf = [];
+        $this->refused = PassportRuling::where('travels', false)->toBase()->get(['passport_no', 'office_id'])
+            ->mapWithKeys(fn ($ruling) => ["{$ruling->passport_no}|{$ruling->office_id}" => true]);
+        $affected = $this->affectedOffices($cause->office_id);
+        $this->offices = $everyOffice ? ManifestImport::where('is_current', true)->pluck('office_id')->push($cause->office_id)->unique()->values()->all() : $affected;
 
         $records = ImportRecord::query()
+            ->whereIn('office_id', $this->offices)
             ->whereHas('import', fn ($query) => $query->where('is_current', true))
             ->with(['group', 'import', 'issues' => fn ($query) => $query->where('scope', RecordIssue::RECORD)])
             ->withCount(['changes as corrections_count' => fn ($query) => $query->where('kind', RecordChange::CORRECTION)])
@@ -66,9 +86,49 @@ class ListReconciler
 
         $this->saveIssues($records);
         $this->saveStatuses($records, $statuses, $cause);
-        $this->disputes->update($this->disputed);
+        $this->disputes->update($this->disputed, $this->ended);
 
         return $this->syncPilgrims($records, $cause);
+    }
+
+    /**
+     * The office itself, the offices that list one of its passports now, and those that wait for a passport
+     * which only one office still lists. Nobody else's answer can change.
+     *
+     * @return list<int>
+     */
+    private function affectedOffices(int $officeId): array
+    {
+        $sharing = $this->elsewhere([$officeId])->distinct()->pluck('other.office_id');
+
+        // The office may just have dropped a passport, so the lists no longer show the connection. The open disputes do.
+        $known = OpenDispute::pluck('passport_no');
+        $listed = $known->isEmpty() ? collect() : $this->counted('mine')->whereIn('mine.passport_no', OpenDispute::select('passport_no'))
+            ->distinct()->get(['mine.passport_no', 'mine.office_id'])->groupBy('passport_no');
+        $this->ended = $known->filter(fn (string $passport) => $listed->get($passport, collect())
+            ->reject(fn ($row) => $this->refused->has("{$passport}|{$row->office_id}"))->count() < 2)->values();
+
+        return $listed->only($this->ended)->flatten(1)->pluck('office_id')->merge($sharing)->push($officeId)->unique()->values()->all();
+    }
+
+    /** Rows of current lists that count and have a passport number. */
+    private function counted(string $as): Builder
+    {
+        return DB::table("import_records as {$as}")->join("manifest_imports as {$as}_list", "{$as}_list.id", '=', "{$as}.manifest_import_id")
+            ->where("{$as}_list.is_current", true)->whereNull("{$as}.removed_reason")->whereNotNull("{$as}.passport_no");
+    }
+
+    /**
+     * Rows of all other offices with a passport that these offices list too, found by the index on the passport number.
+     *
+     * @param  list<int>  $offices
+     */
+    private function elsewhere(array $offices): Builder
+    {
+        return $this->counted('mine')->whereIn('mine.office_id', $offices)
+            ->join('import_records as other', 'other.passport_no', '=', 'mine.passport_no')
+            ->join('manifest_imports as other_list', 'other_list.id', '=', 'other.manifest_import_id')
+            ->where('other_list.is_current', true)->whereNull('other.removed_reason')->whereNotIn('other.office_id', $offices);
     }
 
     /**
@@ -138,15 +198,17 @@ class ListReconciler
     {
         $records = $records->whereNotNull('passport_no')->reject(fn (ImportRecord $r) => isset($this->duplicateOf[$r->id]));
 
-        $refused = PassportRuling::where('travels', false)->get()->keyBy(fn ($ruling) => "{$ruling->passport_no}|{$ruling->office_id}");
-        [$lost, $open] = $records->partition(fn (ImportRecord $r) => $refused->has("{$r->passport_no}|{$r->office_id}"));
+        [$lost, $open] = $records->partition(fn (ImportRecord $r) => $this->refused->has("{$r->passport_no}|{$r->office_id}"));
         $this->flag($lost, IssueCode::OtherOfficeChosen, 'Operations decided that this pilgrim travels with another office.');
 
-        $active = Pilgrim::where('is_active', true)->pluck('office_id', 'passport_no');
-        $locked = fn (ImportRecord $r) => $r->import->stage === ListStage::Approved && $active->get($r->passport_no) === $r->office_id;
-
-        $shared = $open->countBy(fn (ImportRecord $r) => "{$r->passport_no}|{$r->office_id}")->keys()->countBy(fn (string $key) => strstr($key, '|', true))->filter(fn (int $offices) => $offices > 1);
+        $elsewhere = $this->elsewhere($this->offices)->distinct()->get(['other.passport_no', 'other.office_id'])
+            ->map(fn ($row) => "{$row->passport_no}|{$row->office_id}")->reject(fn (string $key) => $this->refused->has($key));
+        $shared = $open->toBase()->map(fn (ImportRecord $r) => "{$r->passport_no}|{$r->office_id}")->merge($elsewhere)->unique()
+            ->countBy(fn (string $key) => strstr($key, '|', true))->filter(fn (int $offices) => $offices > 1);
         $this->disputed = $open->filter(fn (ImportRecord $r) => $shared->has($r->passport_no))->values();
+
+        $active = Pilgrim::where('is_active', true)->whereIn('passport_no', $this->disputed->pluck('passport_no')->unique())->pluck('office_id', 'passport_no');
+        $locked = fn (ImportRecord $r) => $r->import->stage === ListStage::Approved && $active->get($r->passport_no) === $r->office_id;
         $this->flag($this->disputed->reject($locked), IssueCode::TwoOffices, 'Another office has also listed this passport. Check the details of this person, then send your request to operations. The person waits until operations decides.');
     }
 
@@ -227,7 +289,7 @@ class ListReconciler
      */
     private function saveStatuses(Collection $records, array $statuses, ManifestImport $cause): void
     {
-        $history = [];
+        $history = $moved = [];
 
         foreach ($records as $record) {
             $old = $record->status;
@@ -245,8 +307,16 @@ class ListReconciler
                 ];
             }
 
-            if ($record->isDirty()) {
+            if ($record->isDirty('duplicate_of_id')) {
                 $record->save();
+            } elseif ($old !== $record->status) {
+                $moved[$record->status->value][] = $record->id;
+            }
+        }
+
+        foreach ($moved as $status => $ids) {
+            foreach (array_chunk($ids, 500) as $part) {
+                ImportRecord::whereIn('id', $part)->update(['status' => $status]);
             }
         }
 
@@ -264,31 +334,35 @@ class ListReconciler
     private function syncPilgrims(Collection $records, ManifestImport $cause): array
     {
         $summary = ['added' => 0, 'updated' => 0, 'removed' => 0, 'unchanged' => 0];
-        $pilgrims = Pilgrim::all()->keyBy('passport_no');
+        $fields = ['office_id', 'group_id', 'name', 'name_ar', 'sex', 'birth_date', 'nationality', 'mobile', 'passport_expires'];
         $confirmed = $records->filter(fn (ImportRecord $r) => $r->status->isConfirmed())->keyBy('passport_no');
+        $pilgrims = DB::table('pilgrims')->whereIn('office_id', $this->offices)
+            ->orWhereIn('passport_no', $this->counted('mine')->whereIn('mine.office_id', $this->offices)->select('mine.passport_no'))
+            ->get()->keyBy('passport_no');
+        $save = [];
 
         foreach ($confirmed as $passport => $record) {
-            $pilgrim = $pilgrims->get($passport) ?? new Pilgrim(['passport_no' => $passport]);
-            $wasActive = $pilgrim->exists && $pilgrim->is_active;
+            $pilgrim = $pilgrims->get($passport);
+            $values = Arr::only($record->getAttributes(), $fields);
+            $same = $pilgrim && array_all($fields, fn (string $field) => (string) $pilgrim->{$field} === (string) $values[$field]);
+            $result = ! $pilgrim?->is_active ? 'added' : ($same ? 'unchanged' : 'updated');
 
-            $pilgrim->fill($record->only([
-                'office_id', 'group_id', 'name', 'name_ar', 'sex', 'birth_date', 'nationality', 'mobile', 'passport_expires',
-            ]) + ['is_active' => true]);
-            $result = ! $wasActive ? 'added' : ($pilgrim->isDirty() ? 'updated' : 'unchanged');
-            $pilgrim->import_record_id = $record->id;
-            $pilgrim->save();
-
+            if ($result !== 'unchanged' || (int) $pilgrim->import_record_id !== $record->id) {
+                $save[] = ['passport_no' => $passport, 'import_record_id' => $record->id, 'is_active' => true] + $values;
+            }
             if ($record->office_id === $cause->office_id) {
                 $summary[$result]++;
             }
         }
 
-        foreach ($pilgrims->where('is_active', true)->diffKeys($confirmed) as $pilgrim) {
-            $pilgrim->update(['is_active' => false]);
+        foreach (array_chunk($save, 500) as $part) {
+            Pilgrim::upsert($part, ['passport_no'], ['import_record_id', 'is_active', ...$fields]);
+        }
 
-            if ($pilgrim->office_id === $cause->office_id) {
-                $summary['removed']++;
-            }
+        $gone = $pilgrims->where('is_active', true)->whereIn('office_id', $this->offices)->diffKeys($confirmed);
+        $summary['removed'] = $gone->where('office_id', $cause->office_id)->count();
+        foreach ($gone->pluck('id')->chunk(500) as $ids) {
+            Pilgrim::whereIn('id', $ids)->update(['is_active' => false]);
         }
 
         return $summary;

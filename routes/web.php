@@ -18,6 +18,7 @@ use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\PasswordRequestController;
 use App\Http\Controllers\RecordController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\UploadController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SetLocale;
@@ -68,6 +69,7 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     Route::get('/imports/columns', [ColumnController::class, 'show'])->name('imports.columns');
     Route::post('/imports/columns', [ColumnController::class, 'store'])->middleware('throttle:uploads')->name('imports.columns.store');
     Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
+    Route::get('/uploads/{upload}', [UploadController::class, 'show'])->name('uploads.show');
     Route::delete('/imports/{import}', [ImportController::class, 'destroy'])->name('imports.destroy');
 
     Route::controller(ListStageController::class)->prefix('/imports/{import}')->name('lists.')->group(function () {

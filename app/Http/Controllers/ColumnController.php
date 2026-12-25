@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Importing\ImportFailed;
 use App\Importing\LayoutGuesser;
-use App\Importing\ManifestImporter;
+use App\Importing\UploadQueue;
 use App\Models\FileLayout;
 use App\Models\ManifestImport;
+use App\Models\Upload;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,7 +50,7 @@ class ColumnController extends Controller
         ]);
     }
 
-    public function store(Request $request, LayoutGuesser $guesser, ManifestImporter $importer): RedirectResponse
+    public function store(Request $request, LayoutGuesser $guesser, UploadQueue $uploads): RedirectResponse
     {
         Gate::authorize('upload', ManifestImport::class);
 
@@ -75,12 +76,16 @@ class ColumnController extends Controller
         $layout = new FileLayout(['titles' => $guess->titles, 'columns' => $columns, 'delimiter' => $guess->delimiter]);
 
         try {
-            $import = $importer->import($request->user()->office, $contents, $file['name'], $request->user(), $file['replace'], $layout);
+            $import = $uploads->receive($request->user(), $contents, $file['name'], $file['replace'], $layout);
         } catch (ImportFailed $e) {
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
         }
 
         $this->forget($request);
+
+        if ($import instanceof Upload) {
+            return redirect()->route('uploads.show', $import);
+        }
 
         return redirect()->route('imports.show', $import)->with('message', __('The file was imported. The next file with the same columns is read without asking.'));
     }

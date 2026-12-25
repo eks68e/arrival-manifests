@@ -12,10 +12,12 @@ use App\Importing\ColumnsUnknown;
 use App\Importing\FileRemover;
 use App\Importing\ImportFailed;
 use App\Importing\ManifestImporter;
+use App\Importing\UploadQueue;
 use App\Models\Decision;
 use App\Models\ManifestImport;
 use App\Models\Office;
 use App\Models\RecordChange;
+use App\Models\Upload;
 use App\Models\User;
 use App\Reports\OfficeSummary;
 use Closure;
@@ -42,6 +44,7 @@ class ImportController extends Controller
             'offices' => $offices,
             'uploadBlocked' => $own && ! $own->stage->isEditable() ? $own->stage : null,
             'own' => $own,
+            'onItsWay' => $user->can('upload', ManifestImport::class) ? Upload::unfinished()->where('office_id', $user->office_id)->latest('id')->first() : null,
             'previous' => $own ? $remover->previous($own) : null,
             'hasManualWork' => $own && $importer->hasManualWork($own),
             'history' => ManifestImport::visibleTo($user)->with('office')->withCount('records')->latest('id')->limit(20)->get(),
@@ -50,7 +53,7 @@ class ImportController extends Controller
     }
 
     /** Upload a file. Data entry can only upload for their own office. */
-    public function store(Request $request, ManifestImporter $importer): RedirectResponse
+    public function store(Request $request, UploadQueue $uploads): RedirectResponse
     {
         Gate::authorize('upload', ManifestImport::class);
         $request->validate([
@@ -58,11 +61,11 @@ class ImportController extends Controller
         ]);
 
         try {
-            $import = $importer->import(
-                $request->user()->office, // never from the form: people upload only for their own office
+            // The office is that of the person, never from the form: people upload only for their own office.
+            $import = $uploads->receive(
+                $request->user(),
                 $request->file('file')->getContent(),
                 $request->file('file')->getClientOriginalName(),
-                $request->user(),
                 $request->boolean('replace'),
             );
         } catch (ColumnsUnknown) {
@@ -72,6 +75,10 @@ class ImportController extends Controller
             return redirect()->route('imports.columns');
         } catch (ImportFailed $e) {
             return back()->withInput()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        if ($import instanceof Upload) {
+            return redirect()->route('uploads.show', $import);
         }
 
         return redirect()->route('imports.show', $import)->with('message', $import->wasRecentlyCreated

@@ -15,21 +15,19 @@ class DisputeWatch
     public function __construct(private readonly Notifier $notify) {}
 
     /**
-     * Called by ListReconciler each time it has compared all offices.
+     * Called by ListReconciler each time it has compared lists.
      *
-     * @param  Collection<int, ImportRecord>  $rows  every row of every passport that two offices list and nobody has decided
+     * @param  Collection<int, ImportRecord>  $rows  the rows it compared whose passport two offices list and nobody has decided
+     * @param  Collection<int, string>  $over  passports that two offices listed until now
      */
-    public function update(Collection $rows): void
+    public function update(Collection $rows, Collection $over): void
     {
-        $now = $rows->pluck('passport_no')->unique();
-        $known = OpenDispute::pluck('passport_no');
-
-        if (($new = $now->diff($known))->isNotEmpty()) {
+        if (($new = $rows->pluck('passport_no')->unique()->diff(OpenDispute::pluck('passport_no')))->isNotEmpty()) {
             OpenDispute::insert($new->map(fn (string $passport) => ['passport_no' => $passport, 'opened_at' => now()])->values()->all());
             $this->tellEveryone($rows->whereIn('passport_no', $new));
         }
 
-        if (($over = $known->diff($now))->isNotEmpty()) {
+        if ($over->isNotEmpty()) {
             OpenDispute::whereIn('passport_no', $over)->delete();
             $this->closeRequests($over);
         }
