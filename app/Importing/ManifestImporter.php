@@ -174,10 +174,8 @@ class ManifestImporter
     }
 
     /** A request about a row of the old file can no longer be carried out, so it may not keep waiting for the supervisor. */
-    private function closeRequests(ManifestImport $list, ?User $by): void
+    public function closeRequests(ManifestImport $list, ?User $by, string $reason = 'A new file replaced the list this request was about.'): void
     {
-        $reason = 'A new file replaced the list this request was about.';
-
         foreach ($list->changeRequests()->aboutTheList()->whereIn('status', ChangeRequest::UNANSWERED)->with('record')->get() as $request) {
             $request->forceFill(['status' => ChangeRequest::DECLINED, 'answered_by' => $by?->id, 'answer_reason' => $reason, 'answered_at' => now()])->save();
             $this->log->record(DecisionAction::ChangeDeclined, $by, $reason, $list, $request->record);

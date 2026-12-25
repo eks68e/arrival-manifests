@@ -93,7 +93,7 @@ class ListWorkflow
     public function assertEditable(ManifestImport $list): void
     {
         if (! $list->is_current || ! $list->stage->isEditable()) {
-            throw new NotAllowedNow(__('This list cannot be changed now. Its stage is: :stage.', ['stage' => $list->is_current ? $list->stage->label() : __('Replaced')]));
+            throw new NotAllowedNow(__('This list cannot be changed now. Its stage is: :stage.', ['stage' => $list->is_current ? $list->stage->label() : $list->endedAs()]));
         }
     }
 

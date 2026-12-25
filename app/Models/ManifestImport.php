@@ -21,11 +21,18 @@ class ManifestImport extends Model
 
     protected $casts = [
         'is_current' => 'boolean',
+        'withdrawn_at' => 'datetime',
         'stage' => ListStage::class,
         'skipped_lines' => 'array',
         'people_summary' => 'array',
         'second_check' => 'array',
     ];
+
+    /** What happened to a file that is no longer the current list. */
+    public function endedAs(): string
+    {
+        return $this->withdrawn_at ? __('Deleted') : __('Replaced');
+    }
 
     /**
      * Every row of the file, including refused and repeated ones.

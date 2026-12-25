@@ -43,6 +43,11 @@ class WorkPagesTest extends TestCase
         $this->get('/welcome')->assertOk()->assertSee('Four steps from the file to the arrival')->assertSee(route('login'))->assertDontSee('Nusantara')->assertDontSee('496');
         $this->withSession(['locale' => 'ar'])->get('/welcome')->assertSee('كل حاج في رحلته، وكل كشف في وقته')->assertSee('مشرف المكتب')->assertDontSee('Office supervisor');
         $this->actingAs($this->user('operations'))->get('/welcome')->assertRedirect('/');
+
+        // Logging out leads back here, in the same language.
+        $this->withSession(['locale' => 'ar'])->post(route('logout'))->assertRedirect(route('welcome'));
+        $this->assertGuest();
+        $this->get('/welcome')->assertOk()->assertSee('كل حاج في رحلته، وكل كشف في وقته');
     }
 
     public function test_the_page_of_a_pilgrim_shows_the_problem_the_file_value_and_the_next_one(): void

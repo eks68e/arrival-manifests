@@ -5,6 +5,7 @@ namespace App\Enums;
 enum DecisionAction: string
 {
     case FileUploaded = 'file_uploaded';
+    case FileDeleted = 'file_deleted';
     case RecordCorrected = 'record_corrected';
     case RecordAdded = 'record_added';
     case RecordRemoved = 'record_removed';
@@ -35,6 +36,7 @@ enum DecisionAction: string
     {
         return match ($this) {
             self::FileUploaded => __('Uploaded a file'),
+            self::FileDeleted => __('Deleted a file'),
             self::RecordCorrected => __('Corrected a record'),
             self::RecordAdded => __('Added a pilgrim by hand'),
             self::RecordRemoved => __('Took a person off the list'),

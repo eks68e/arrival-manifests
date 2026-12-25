@@ -3,8 +3,9 @@
 @section('content')
     <h1>{{ __($import->office->name) }}</h1>
     <p class="muted"><bdi>{{ $import->filename }}</bdi> - {{ __('Received (Makkah time)') }}: <bdi>{{ $import->created_at->timezone('Asia/Riyadh')->format('Y-m-d H:i') }}</bdi></p>
-    @unless ($import->is_current)<div class="notice bad">{{ __('A newer file replaced this list. It is kept for the record.') }}</div>@endunless
+    @unless ($import->is_current)<div class="notice bad">{{ $import->withdrawn_at ? __('This file was deleted. It is kept for the record, and its people count nowhere.') : __('A newer file replaced this list. It is kept for the record.') }}</div>@endunless
     @if ($import->is_current) @include('imports.stage') @endif
+    @if ($mayDelete)<section>@include('parts.delete-file', ['list' => $import])</section>@endif
 
     <section class="scroll">
         <h2>{{ __('Records that arrived: :count', ['count' => $import->arrived_count]) }}</h2>

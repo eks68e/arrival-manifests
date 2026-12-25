@@ -9,6 +9,7 @@ use App\Enums\ListStage;
 use App\Enums\RecordStatus;
 use App\Enums\Role;
 use App\Importing\ColumnsUnknown;
+use App\Importing\FileRemover;
 use App\Importing\ImportFailed;
 use App\Importing\ManifestImporter;
 use App\Models\Decision;
@@ -28,7 +29,7 @@ use Illuminate\View\View;
 class ImportController extends Controller
 {
     /** The current list of each office this person may see, and the upload form for data entry. */
-    public function index(Request $request, ManifestImporter $importer): View
+    public function index(Request $request, ManifestImporter $importer, FileRemover $remover): View
     {
         $user = $request->user();
 
@@ -40,6 +41,8 @@ class ImportController extends Controller
         return view('imports.index', [
             'offices' => $offices,
             'uploadBlocked' => $own && ! $own->stage->isEditable() ? $own->stage : null,
+            'own' => $own,
+            'previous' => $own ? $remover->previous($own) : null,
             'hasManualWork' => $own && $importer->hasManualWork($own),
             'history' => ManifestImport::visibleTo($user)->with('office')->withCount('records')->latest('id')->limit(20)->get(),
             'statuses' => RecordStatus::cases(),
@@ -76,8 +79,20 @@ class ImportController extends Controller
             : __('This exact file is already the current list. Nothing was changed.'));
     }
 
+    /** Delete a file that was uploaded by mistake, and if wanted go back to the one before it. */
+    public function destroy(Request $request, ManifestImport $import, FileRemover $remover): RedirectResponse
+    {
+        Gate::authorize('delete', $import);
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:500']])['reason'];
+        $previous = $remover->remove($import, $request->user(), $reason, $request->boolean('restore'));
+
+        return redirect()->route('imports.index')->with('message', $previous
+            ? __('The file was deleted. The current list is again: :file.', ['file' => $previous->filename])
+            : __('The file was deleted. You can upload the right one now.'));
+    }
+
     /** One list: its people, problems, corrections and next step. */
-    public function show(Request $request, ManifestImport $import, ListWorkflow $workflow): View
+    public function show(Request $request, ManifestImport $import, ListWorkflow $workflow, ManifestImporter $importer, FileRemover $remover): View
     {
         Gate::authorize('view', $import);
         $filters = $request->validate([
@@ -95,7 +110,12 @@ class ImportController extends Controller
             ->paginate(50)
             ->withQueryString();
 
+        $mayDelete = $import->is_current && $import->stage->isEditable() && $request->user()->can('delete', $import);
+
         return view('imports.show', [
+            'mayDelete' => $mayDelete,
+            'previous' => $mayDelete ? $remover->previous($import) : null,
+            'hasManualWork' => $mayDelete && $importer->hasManualWork($import),
             'import' => $import->load(['office', 'assignee'])->loadCount(['records as arrived_count' => fn ($query) => $query->where('is_added', false), 'records as added_count' => fn ($query) => $query->where('is_added', true), ...$this->statusCounts()]),
             'records' => $records,
             'filters' => $filters,

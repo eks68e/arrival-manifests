@@ -32,6 +32,12 @@ class ManifestImportPolicy
         return $user->hasRole(Role::DataEntry) && $user->office_id !== null;
     }
 
+    /** Whoever uploads can also take a wrong file away again. */
+    public function delete(User $user, ManifestImport $list): Response
+    {
+        return $this->own($user, $list, Role::DataEntry);
+    }
+
     /** Data entry gives the list to the supervisor. */
     public function submit(User $user, ManifestImport $list): Response
     {

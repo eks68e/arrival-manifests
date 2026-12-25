@@ -92,6 +92,10 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - Another office's new file can never change an approved list. The newcomer waits.
 - Every decision is in the `decisions` table: who, their role, when, what and why. The application refuses to change or delete one.
 
+### A wrong file
+
+Data entry can delete the current file while the list is with the office, from "Lists and upload" or from the list itself. A reason is required. If the file replaced an earlier one, the earlier list can come back with the work done on it. The people of a deleted file count nowhere, but the file, who deleted it and why stay in the history (`app/Importing/FileRemover.php`, tested in `tests/Feature/DeleteFileTest.php`).
+
 ## Notices, messages and dashboards
 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).

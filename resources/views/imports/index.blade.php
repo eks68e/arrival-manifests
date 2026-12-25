@@ -18,6 +18,8 @@
                     @if ($hasManualWork)<label class="choice"><input type="checkbox" name="replace" value="1"> {{ __('Replace the corrections people made in the current list') }}</label>@endif
                     <button>{{ __('Import file') }}</button>
                 </form>
+                @if ($own)<p class="current-file">{{ __('Current file') }}: <a href="{{ route('imports.show', $own) }}"><bdi>{{ $own->filename }}</bdi></a></p>
+                    @include('parts.delete-file', ['list' => $own])@endif
             @endif
         </section>
     @endcan
@@ -54,7 +56,7 @@
                         <td>{{ $import->office->code }}</td>
                         <td><a href="{{ route('imports.show', $import) }}"><bdi>{{ $import->filename }}</bdi></a></td>
                         <td class="n">{{ $import->records_count }}</td>
-                        <td class="muted">{{ $import->is_current ? __('Current') : __('Replaced') }}</td>
+                        <td class="muted">{{ $import->is_current ? __('Current') : $import->endedAs() }}</td>
                     </tr>
                 @endforeach
             </table>

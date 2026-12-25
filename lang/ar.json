@@ -838,5 +838,20 @@
     "Pilgrims on each day": "الحجاج في كل يوم",
     "Click a day to see only its flights.": "اضغط على يوم لترى رحلاته فقط.",
     "Problems solved": "المشكلات المحلولة",
-    ":settled of the :all people who had a problem when the file arrived": "حُلّت مشكلة :settled من :all كانت لديهم مشكلة عند وصول الملف"
+    ":settled of the :all people who had a problem when the file arrived": "حُلّت مشكلة :settled من :all كانت لديهم مشكلة عند وصول الملف",
+    "Deleted": "محذوف",
+    "Deleted a file": "حذف ملفًا",
+    "Wrong file? Delete it": "الملف غلط؟ احذفه",
+    "The people of this file disappear from the lists, flights and reports. The file and your reason stay in the history.": "يختفي حجاج هذا الملف من الكشوف والرحلات والتقارير. ويبقى الملف وسبب الحذف في السجل.",
+    "People have corrected, added or taken off records in this file. Deleting it takes that work away too.": "في هذا الملف تصحيحات أو إضافات أو حجاج أُخرجوا يدويًا. حذف الملف يلغي هذا العمل أيضًا.",
+    "Go back to the file before it:": "الرجوع إلى الملف الذي قبله:",
+    "Why is this file wrong?": "ما الخطأ في هذا الملف؟",
+    "For example: this is the file of another office": "مثال: هذا ملف مكتب آخر",
+    "Delete the file": "حذف الملف",
+    "Current file": "الملف الحالي",
+    "The file was deleted. The current list is again: :file.": "حُذف الملف. عاد الكشف الحالي إلى: :file.",
+    "The file was deleted. You can upload the right one now.": "حُذف الملف. يمكنك الآن رفع الملف الصحيح.",
+    "This file was deleted. It is kept for the record, and its people count nowhere.": "حُذف هذا الملف. وهو محفوظ للسجل فقط، ولا يُحسب حجاجه في أي مكان.",
+    "The file of the list this request was about was deleted.": "حُذف ملف الكشف الذي يخص هذا الطلب.",
+    ":by deleted the file :file.": "حذف :by الملف :file."
 }
