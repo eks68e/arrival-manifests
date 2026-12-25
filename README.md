@@ -58,8 +58,8 @@ Ready copies made from the three files are in [`reports/`](reports/README.md).
 
 Data entry, supervisors and operations open both from the menu. An office gets only its own numbers, administrators get none. Each page downloads as CSV or Excel.
 
-- **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. Operations gets a card for each office that opens its flights, and all offices together day by day. The numbers come from `app/Reports/ArrivalsReport.php`.
-- **Data quality**, for the current file of each office: its state on arrival and now, every kind of change with an example and its row numbers, and why each person waits or was refused. The numbers come from `app/Reports/QualityReport.php`.
+- **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. Operations gets a card for each office that opens its flights, and all offices together day by day. The page can be narrowed by office, days, airport, flight and state (`app/Reports/ArrivalsFilter.php`). Its indicators (nearest flight, places taken, busiest day, full flights) and the downloads follow the filters. The numbers come from `app/Reports/ArrivalsReport.php`.
+- **Data quality**, for the current file of each office: its state on arrival and now, every kind of change with an example and its row numbers, and why each person waits or was refused. The people can be narrowed by office, flight, state, problem and search, and each choice says how many people it shows (`app/Reports/QualityPeople.php`). Its indicators follow the chosen office. Its downloads always hold everything. The numbers come from `app/Reports/QualityReport.php`.
 
 ## A new office, without new code
 
@@ -97,9 +97,11 @@ Back: operations -> office supervisor -> data entry. The supervisor chooses who 
 - Each step tells the people it concerns, with the reason. New notices are shown at login, on the bell and as a small pop-up (open pages ask every 20 seconds).
 - Everyone can write to everyone, except across two offices, because offices must not learn about each other.
 - Flights: each flight is a card that opens its details. Each center sees its own flights and the people on them. Operations sees every center, one after the other. Administrators see none.
-- Each role has its own first page. The arrivals on it can be narrowed by state, day and office, and every number is added up from the table below it (`resources/views/parts/arrivals-panel.blade.php`). The numbers come from `app/Reports/OfficeSummary.php`.
+- Visitors see a start page without any pilgrim data (`resources/views/welcome.blade.php`).
+- The page of one pilgrim marks the value that is wrong, shows what the file said under each field, checks dates while typing and lists the changes before saving. The server checks everything again. "Previous" and "Next" go through the people who wait.
+- Each role has its own first page. The performance numbers on it (ready to travel, places taken, right the first time, time from upload to approval) come from `app/Reports/Indicators.php`. The first three leave out repeated rows and people taken off the list, and only operations sees the offices side by side. The arrivals on it can be narrowed by state, day and office, and every number is added up from the table below it (`resources/views/parts/arrivals-panel.blade.php`). The numbers come from `app/Reports/OfficeSummary.php`.
 
-`tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards.
+`tests/Feature/PermissionTest.php` sends every action directly to the server as every role. `tests/Feature/ApprovalTest.php` covers the steps, the lock and the disputes. `tests/Feature/CommunicationTest.php` covers notices, messages, passwords and the dashboards. `tests/Feature/WorkPagesTest.php` covers the start page, the filters and the performance numbers.
 
 ## Languages
 

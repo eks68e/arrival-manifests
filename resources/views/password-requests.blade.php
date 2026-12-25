@@ -15,8 +15,8 @@
                 <form class="stack action" method="post" action="{{ route('password-requests.update', $item) }}">
                     @csrf @method('put')
                     <div><label for="user-{{ $item->id }}">{{ __('Account') }}</label><select id="user-{{ $item->id }}" name="user_id" required><option value="">{{ __('Choose') }}</option>@foreach ($accounts as $user)<option value="{{ $user->id }}" @selected($item->looksLike($user))>{{ $user->username }} - {{ $user->name }}</option>@endforeach</select></div>
-                    <div><label for="password-{{ $item->id }}">{{ __('New password') }}</label><input id="password-{{ $item->id }}" name="password" type="password" dir="ltr" minlength="10" autocomplete="new-password" required>
-                        <small class="muted">{{ __('At least 10 characters, with letters and numbers.') }}</small></div>
+                    <div><label for="password-{{ $item->id }}">{{ __('New password') }}</label><input id="password-{{ $item->id }}" name="password" type="password" dir="ltr" autocomplete="new-password" aria-describedby="rules-{{ $item->id }}" required></div>
+                    @include('parts.password-rules', ['id' => 'rules-'.$item->id])
                     <div><label for="reason-{{ $item->id }}">{{ __('Reason') }}</label><textarea id="reason-{{ $item->id }}" name="reason" rows="2" maxlength="500" required placeholder="{{ __('For example: I called and checked who it is') }}"></textarea></div>
                     <button>{{ __('Set the new password') }}</button>
                 </form>

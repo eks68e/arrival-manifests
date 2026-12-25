@@ -12,11 +12,22 @@
     @include('parts.hero', ['place' => auth()->user()->role->label()])
 
     <div class="tiles">
-        @include('parts.tile', ['label' => __('Confirmed pilgrims'), 'number' => $centers->sum(fn ($c) => $c->confirmed()), 'icon' => 'people', 'percent' => $centers->sum(fn ($c) => $c->confirmed()) * 100 / max(1, $centers->sum(fn ($c) => $c->places())), 'note' => __('of :count places', ['count' => $centers->sum(fn ($c) => $c->places())]), 'url' => route('flights.index')])
         @include('parts.tile', ['label' => __('Lists waiting for your approval'), 'number' => $waiting->count(), 'icon' => 'list', 'tone' => $waiting->isNotEmpty() ? 'warn' : '', 'url' => route('imports.index')])
-        @include('parts.tile', ['label' => __('Approved lists'), 'number' => $approved, 'icon' => 'lock', 'tone' => 'good', 'percent' => $approved * 100 / max(1, $centers->count()), 'url' => route('imports.index'), 'note' => __('of :count centers', ['count' => $centers->count()])])
         @include('parts.tile', ['label' => __('Passports listed by two offices'), 'number' => $disputes, 'icon' => 'split', 'tone' => $disputes ? 'warn' : '', 'url' => route('disputes.index')])
         @include('parts.tile', ['label' => __('Change requests'), 'number' => $requests, 'icon' => 'swap', 'tone' => $requests ? 'warn' : '', 'url' => route('change-requests.index')])
+    </div>
+
+    <h2 class="gap">{{ __('Performance') }}</h2>
+    @include('parts.indicators')
+    <div class="wide-left even">
+        @include('parts.places-by-flight')
+        <section class="scroll"><h2>{{ __('The offices side by side') }}</h2><table>
+            <tr><th>{{ __('Office') }}</th><th class="n">{{ __('Ready') }}</th><th class="n">{{ __('Waiting') }}</th><th class="n">{{ __('Refused') }}</th></tr>
+            @foreach ($centers as $center)
+                @php($all = $center->confirmed() + $center->waiting() + $center->counts['refused'])
+                <tr><td><a href="{{ route('reports.quality', ['office' => $center->office->code]) }}">{{ __($center->office->name) }}</a></td><td class="n">{{ $all ? \App\Reports\Indicators::percent($center->confirmed(), $all).'%' : '-' }}</td><td class="n">{{ $center->waiting() }}</td><td class="n">{{ $center->counts['refused'] }}</td></tr>
+            @endforeach
+        </table></section>
     </div>
 
     @include('parts.arrivals-panel')

@@ -84,7 +84,7 @@ class ReportTest extends TestCase
     public function test_the_details_of_an_office_open_when_its_card_is_clicked(): void
     {
         $this->actingAs($this->user('operations'));
-        $this->get('/reports/data-quality')->assertSee('?office=NHO#details', false)->assertDontSee('id="details"', false);
+        $this->get('/reports/data-quality')->assertSee('?office=NHO#people', false)->assertDontSee('id="details"', false);
         $this->get('/reports/data-quality?office=NHO')->assertSee('id="details"', false)->assertSee('office-a-manifest.csv')->assertDontSee('office-b-manifest.csv');
         $this->get('/reports/data-quality?office=XXX')->assertNotFound();
 

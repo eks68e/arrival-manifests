@@ -1,6 +1,7 @@
 <?php
 
 use App\Approval\NotAllowedNow;
+use App\Http\Middleware\NeverKeepPages;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\UsePublicAddress;
 use Illuminate\Foundation\Application;
@@ -16,8 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(UsePublicAddress::class);
-        $middleware->web(append: [SetLocale::class]);
-        $middleware->redirectGuestsTo('/login');
+        $middleware->web(append: [SetLocale::class, NeverKeepPages::class]);
+        // The first page explains the site. Somebody who asks for any other page only has to log in.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('/') ? '/welcome' : '/login');
         $middleware->redirectUsersTo('/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

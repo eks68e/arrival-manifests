@@ -31,6 +31,7 @@ Route::post('/language/{locale}', function (Request $request, string $locale) {
 })->whereIn('locale', array_keys(SetLocale::LOCALES))->name('language');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/welcome', fn () => view('welcome'))->name('welcome');
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store']);
     Route::get('/forgot-password', [PasswordRequestController::class, 'create'])->name('password-requests.create');

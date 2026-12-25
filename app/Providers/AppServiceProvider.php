@@ -8,6 +8,7 @@ use App\Support\Navigation;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
@@ -23,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
         // While developing, stop on repeated queries and misspelt fields.
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::preventAccessingMissingAttributes(! $this->app->isProduction());
+
+        // Every list uses our own page links, also when a view forgets to name them.
+        Paginator::defaultView('pagination');
 
         // Reading a file is heavy work, so one person can upload ten times a minute.
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(10)->by($request->user()->id)

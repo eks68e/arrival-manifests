@@ -15,11 +15,10 @@
             <p>{{ __('Flight :flight is full. Ask for more places first.', ['flight' => $group->flight_no]) }}</p><a class="button" href="{{ route('flights.show', $group) }}#places">{{ __('Ask for more places') }}</a>
         @else
             <p class="muted">{{ $approved ? __('This list is approved and locked. Your supervisor passes the request to operations, and nothing changes until operations agrees.') : __('The values are checked by the same rules as a file. The person is added at once.') }}</p>
-            <form class="stack" method="post" action="{{ route('flights.people.store', $group) }}">
+            <form class="edit-grid" method="post" action="{{ route('flights.people.store', $group) }}">
                 @csrf
                 @include('parts.record-fields', ['current' => [], 'new' => true])
-                <div><label for="add-reason">{{ __('Reason') }}</label><textarea id="add-reason" name="reason" rows="2" maxlength="500" required placeholder="{{ __('For example: registered after the file was sent') }}">{{ old('reason') }}</textarea></div>
-                <button>{{ $approved ? __('Ask the supervisor') : __('Add a pilgrim') }}</button>
+                <div class="save">@include('parts.record-save', ['new' => true, 'button' => $approved ? __('Ask the supervisor') : __('Add a pilgrim'), 'reasons' => [__('Registered after the file was sent'), __('Missing from the file by mistake')]])</div>
             </form>
         @endif
     </section>

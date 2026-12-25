@@ -25,12 +25,7 @@
 @section('content')
     @include('parts.hero', ['place' => __($summary->office->name), 'button' => $list ? __('Open') : __('Lists')])
 
-    <div class="tiles">
-        @include('parts.tile', ['label' => __('Confirmed pilgrims'), 'number' => $summary->confirmed(), 'icon' => 'people', 'percent' => $summary->places() ? $summary->confirmed() * 100 / $summary->places() : 0, 'note' => __('of :count places', ['count' => $summary->places()]), 'url' => route('flights.index')])
-        @include('parts.tile', ['label' => __('Open problems'), 'number' => $summary->waiting(), 'icon' => 'alert', 'tone' => $summary->waiting() ? 'warn' : 'good', 'url' => $list ? route('imports.show', [$list, 'status' => 'waiting']).'#records' : null, 'note' => $summary->waiting() ? __('People waiting for a person') : __('No problems')])
-        @include('parts.tile', ['label' => __('Refused by the system'), 'number' => $summary->counts['refused'], 'icon' => 'lock', 'tone' => $summary->counts['refused'] ? 'stop' : 'good', 'url' => $list ? route('imports.show', [$list, 'status' => 'refused']).'#records' : null, 'note' => __('Changed only through a request to the supervisor')])
-        @include('parts.tile', ['label' => __('Settled records'), 'number' => $summary->settledPercent().'%', 'icon' => 'check', 'percent' => $summary->settledPercent(), 'note' => __(':count records in the file', ['count' => $summary->records()]), 'url' => route('reports.quality')])
-    </div>
+    @include('parts.indicators')
 
     @include('parts.arrivals-panel')
 
@@ -39,6 +34,7 @@
     <div class="wide-left">
         <div class="stacked">
             <section><h2>{{ __('Problems') }}</h2>@include('parts.problems')</section>
+            @include('parts.places-by-flight')
         </div>
         <section><div class="head"><h2>{{ __('Latest updates') }}</h2><a href="{{ route('decisions.index') }}">{{ __('All') }}</a></div>@include('parts.feed', ['decisions' => $latest])</section>
     </div>

@@ -37,14 +37,17 @@ class ArrivalsReport
     /** @var array<int, array<string, int>> the same people by office */
     public readonly array $withoutFlightByOffice;
 
+    /** @var array<string, string> the names of all airports by code, whatever the filter is */
+    public readonly array $airports;
+
     /** @var array<string, int> all people, with and without a flight */
     public readonly array $totals;
 
     /** @var array{duplicate: int, removed: int} rows that are not one more person */
     public readonly array $leftOut;
 
-    /** Counts everything in one query, then puts each number at its flight. With an office, only that one. */
-    public function __construct(User $user, ?Office $office = null)
+    /** Counts everything in one query, then puts each number at its flight. With an office or a filter, only what fits. */
+    public function __construct(User $user, ?Office $office = null, public readonly ArrivalsFilter $filter = new ArrivalsFilter)
     {
         $counted = ImportRecord::visibleTo($user)->toBase()
             ->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')
@@ -53,8 +56,16 @@ class ArrivalsReport
             ->selectRaw('import_records.office_id, group_id, status, stage, count(*) as total')->groupBy('import_records.office_id', 'group_id', 'status', 'stage')->get();
 
         $byGroup = $counted->groupBy(fn (object $row): int => (int) $row->group_id);
-        $this->flights = Group::visibleTo($user)->when($office, fn ($query) => $query->where('office_id', $office?->id))->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()
+        $flights = Group::visibleTo($user)->when($office, fn ($query) => $query->where('office_id', $office?->id))->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()
             ->map(fn (Group $group) => ['group' => $group, 'counts' => $this->states($byGroup->get($group->id, collect()))]);
+        $this->airports = $flights->pluck('group')->unique('airport')->mapWithKeys(fn (Group $group) => [$group->airport => $group->airportName()])->sortKeys()->all();
+
+        if ($filter->isActive()) {
+            $flights = $flights->filter(fn (array $flight) => $filter->accepts($flight['group'], $flight['counts']))->values();
+            $counted = $counted->whereIn('group_id', $flights->map(fn (array $flight) => $flight['group']->id));
+            $byGroup = collect();
+        }
+        $this->flights = $flights;
         $this->withoutFlight = $this->states($byGroup->get(0, collect()));
         $this->withoutFlightByOffice = $byGroup->get(0, collect())->groupBy(fn (object $row): int => (int) $row->office_id)->map(fn (Collection $rows) => $this->states($rows))->all();
         $this->totals = $this->states($counted);
@@ -72,6 +83,44 @@ class ArrivalsReport
     public function days(): Collection
     {
         return $this->flights->groupBy(fn (array $flight) => $flight['group']->arrivalDate());
+    }
+
+    /** The next flight that has not arrived yet. */
+    public function nextFlight(): ?Group
+    {
+        return $this->flights->map(fn (array $flight) => $flight['group'])->first(fn (Group $group) => $group->isAhead());
+    }
+
+    public function places(): int
+    {
+        return $this->flights->sum(fn (array $flight) => $flight['group']->capacity);
+    }
+
+    /** Confirmed people on these flights, on approved lists or not. */
+    public function confirmed(): int
+    {
+        return $this->flights->sum(self::confirmedOn(...));
+    }
+
+    /** Flights without a free place. */
+    public function fullFlights(): int
+    {
+        return $this->flights->filter(fn (array $flight) => self::confirmedOn($flight) >= $flight['group']->capacity)->count();
+    }
+
+    /** @return array{date: string, people: int}|null the day with the most confirmed people, the earliest of equal days */
+    public function busiestDay(): ?array
+    {
+        $days = $this->days()->map(fn (Collection $flights) => $flights->sum(self::confirmedOn(...)));
+        $most = (int) $days->max();
+
+        return $most ? ['date' => (string) $days->search($most), 'people' => $most] : null;
+    }
+
+    /** @param array{group: Group, counts: array<string, int>} $flight */
+    private static function confirmedOn(array $flight): int
+    {
+        return $flight['counts'][self::ARRIVING] + $flight['counts'][self::UNAPPROVED];
     }
 
     /** @return array<string, int> the people of one office by state, with and without a flight */
@@ -106,8 +155,10 @@ class ArrivalsReport
             $flight['group']->arrivalDate(), substr($flight['group']->arrival(), 11), $flight['group']->office->code, __($flight['group']->office->name),
             $flight['group']->flight_no, $flight['group']->airport, $flight['group']->code, $flight['group']->capacity, ...array_values($flight['counts']),
         ])->values()->all();
-        $rows[] = [__('No flight yet: the group is not known'), '', '', '', '', '', '', '', ...array_values($this->withoutFlight)];
-        $rows[] = [__('Total'), '', '', '', '', '', '', $this->flights->sum(fn (array $flight) => $flight['group']->capacity), ...array_values($this->totals)];
+        if (! $this->filter->isActive()) {
+            $rows[] = [__('No flight yet: the group is not known'), '', '', '', '', '', '', '', ...array_values($this->withoutFlight)];
+        }
+        $rows[] = [__('Total'), '', '', '', '', '', '', $this->places(), ...array_values($this->totals)];
 
         return [
             'header' => [__('Arrival day (Makkah)'), __('Time'), __('Office code'), __('Office'), __('Flight'), __('Airport'), __('Group'), __('Places'), ...array_values(self::labels())],

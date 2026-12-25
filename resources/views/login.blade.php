@@ -10,18 +10,11 @@
             <form class="stack" method="post" action="{{ route('login') }}">
                 @csrf
                 <div><label for="username">{{ __('Username') }}</label><input id="username" name="username" value="{{ old('username') }}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="de-eyad-1" dir="ltr" required autofocus></div>
-                <div><label for="password">{{ __('Password') }}</label>
-                    <div class="secret" dir="ltr"><input id="password" name="password" type="password" autocomplete="current-password" dir="ltr" required><button type="button" class="reveal" aria-pressed="false" aria-label="{{ __('Show the password') }}">@include('parts.icon', ['name' => 'eye'])</button></div></div>
+                <div><label for="password">{{ __('Password') }}</label><input id="password" name="password" type="password" autocomplete="current-password" dir="ltr" required></div>
                 <button class="wide">{{ __('Log in') }}</button>
             </form>
             <a class="button plain wide forgot" href="{{ route('password-requests.create') }}">{{ __('Forgot the password?') }}</a>
         </div>
         @include('parts.login-story')
     </div>
-    <script>
-        document.querySelector('.reveal').addEventListener('click', event => {
-            const field = document.getElementById('password'), show = field.type === 'password';
-            field.type = show ? 'text' : 'password'; event.currentTarget.setAttribute('aria-pressed', show); field.focus();
-        });
-    </script>
 @endsection

@@ -43,6 +43,18 @@ class Group extends Model
         };
     }
 
+    /** True until the plane lands, in Makkah time. */
+    public function isAhead(): bool
+    {
+        return $this->arrives_at_makkah >= CarbonImmutable::now('Asia/Riyadh')->format('Y-m-d H:i:s');
+    }
+
+    /** Whole days on the calendar until the flight arrives: 0 is today. */
+    public function daysLeft(): int
+    {
+        return (int) CarbonImmutable::now('Asia/Riyadh')->startOfDay()->diffInDays(CarbonImmutable::parse($this->arrivalDate(), 'Asia/Riyadh'));
+    }
+
     /** The day of arrival in Makkah time. */
     public function arrivalDate(): string
     {
@@ -55,12 +67,16 @@ class Group extends Model
         return CarbonImmutable::parse($this->arrivalDate())->addMonthsNoOverflow(self::PASSPORT_MONTHS)->toDateString();
     }
 
+    /** The first expiry date that needs no warning. */
+    public function passportSafeFrom(): string
+    {
+        return CarbonImmutable::parse($this->arrivalDate())->addMonthsNoOverflow(self::PASSPORT_WARNING_MONTHS)->toDateString();
+    }
+
     /** What to tell about a passport that is accepted but ends soon. It is worked out from the date, so it never stops a list. */
     public function passportWarning(?string $expiry): ?string
     {
-        $safe = CarbonImmutable::parse($this->arrivalDate())->addMonthsNoOverflow(self::PASSPORT_WARNING_MONTHS)->toDateString();
-
-        return $expiry === null || $expiry < $this->passportValidUntil() || $expiry >= $safe ? null
+        return $expiry === null || $expiry < $this->passportValidUntil() || $expiry >= $this->passportSafeFrom() ? null
             : __('The passport expires on :expiry, less than :months months after arrival on :arrival. The person is accepted, but should renew it before travelling.', ['expiry' => Phrase::keepDateOrder($expiry), 'months' => self::PASSPORT_WARNING_MONTHS, 'arrival' => Phrase::keepDateOrder($this->arrivalDate())]);
     }
 

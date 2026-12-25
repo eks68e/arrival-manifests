@@ -42,7 +42,7 @@ class PermissionTest extends TestCase
 
     public function test_every_page_needs_a_login(): void
     {
-        $open = ['login', 'password-requests.create', 'password-requests.store', 'language', 'storage.local', 'storage.local.upload'];
+        $open = ['welcome', 'login', 'password-requests.create', 'password-requests.store', 'language', 'storage.local', 'storage.local.upload'];
 
         foreach (Route::getRoutes() as $route) {
             if ($route->uri() === 'up' || $route->uri() === 'login' || in_array($route->getName(), $open, true)) {
@@ -50,7 +50,7 @@ class PermissionTest extends TestCase
             }
             $this->assertContains('auth', $route->gatherMiddleware(), $route->uri().' is open to everyone');
         }
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/')->assertRedirect('/welcome');
         $this->get(route('records.show', $this->person))->assertRedirect('/login');
         $this->post(route('lists.approve', $this->list), ['reason' => 'No login'])->assertRedirect('/login');
     }

@@ -22,9 +22,11 @@ use Illuminate\View\View;
 class RecordController extends Controller
 {
     /** One person: what arrived, what was changed and what can be done now. */
-    public function show(Request $request, ImportRecord $record, RecordCorrector $corrector, PilgrimClaims $claims): View
+    public function show(Request $request, ImportRecord $record, RecordCorrector $corrector, PilgrimClaims $claims, RecordAudit $audit): View
     {
         Gate::authorize('view', $record);
+        $waiting = $record->import->openProblems()->orderBy('position')->pluck('id');
+        $place = $waiting->search($record->id);
 
         return view('records.show', [
             'record' => $record->load(['import.office', 'office.groups', 'group', 'changes', 'issues', 'duplicateOf', 'duplicates', 'statusChanges']),
@@ -32,6 +34,9 @@ class RecordController extends Controller
             'canClaim' => $claims->isPossible($record),
             'request' => ChangeRequest::aboutTheList()->where('import_record_id', $record->id)->whereIn('status', ChangeRequest::UNANSWERED)->with('requester')->first(),
             'current' => $corrector->current($record),
+            'lines' => $audit->lines($record),
+            // The people of this list who wait, to go from one to the next.
+            'waiting' => ['total' => $waiting->count(), 'place' => $place === false ? null : $place + 1, 'previous' => $place ? $waiting[$place - 1] : null, 'next' => $waiting->get($place === false ? 0 : $place + 1)],
             'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('import_record_id', $record->id)->latest('id')->get(),
         ]);
     }

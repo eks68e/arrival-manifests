@@ -13,21 +13,36 @@
             $record->group?->code, $record->group?->flight_no, $record->group?->arrival(),
         ]);
     @endphp
-    <p><a href="{{ route('imports.show', $record->import) }}">{{ __('Back to :office', ['office' => __($record->import->office->name)]) }}</a></p>
-    <h1>{{ $record->name ?? __('No name') }} <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
-    <p class="muted">{{ \App\Support\SourceRef::label($record->source_ref) }}@unless ($record->is_added) - <bdi>{{ $record->import->filename }}</bdi>@endunless</p>
+    @php
+        $isArabic = app()->getLocale() === 'ar';
+        $title = ($isArabic ? $record->name_ar : null) ?? $record->name ?? $record->name_ar;
+        $other = $title === $record->name ? $record->name_ar : $record->name;
+        $initials = collect(preg_split('/\s+/u', trim((string) $title)))->filter()->take(2)->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->join(' ');
+        $needsField = $record->issues->contains(fn ($issue) => $issue->code->field() !== null);
+    @endphp
+    <div class="walk"><a href="{{ route('imports.show', $record->import) }}">{{ __('Back to :office', ['office' => __($record->import->office->name)]) }}</a><span class="push"></span>
+        @if ($record->import->is_current && $waiting['total'])
+            <span class="muted">{{ $waiting['place'] ? __('Waiting: :place of :total', ['place' => $waiting['place'], 'total' => $waiting['total']]) : __('People waiting: :count.', ['count' => $waiting['total']]) }}</span>
+            @if ($waiting['previous'])<a class="button plain" href="{{ route('records.show', $waiting['previous']) }}">{{ __('Previous') }}</a>@endif
+            @if ($waiting['next'])<a class="button plain" href="{{ route('records.show', $waiting['next']) }}">{{ __('Next') }}</a>@endif
+        @endif</div>
+    <section class="person">
+        <span class="face" aria-hidden="true">{{ $initials ?: '?' }}</span>
+        <div><h1><bdi>{{ $title ?? __('No name') }}</bdi> <span class="tag {{ $record->status->value }}">{{ $record->status->label() }}</span></h1>
+            <p class="muted">@if ($other)<bdi>{{ $other }}</bdi> - @endif{{ \App\Support\SourceRef::label($record->source_ref) }}@unless ($record->is_added) - <bdi>{{ $record->import->filename }}</bdi>@endunless</p></div>
+        @if ($record->group)<dl class="trip"><div><dt>{{ __('Flight') }}</dt><dd><a href="{{ route('flights.show', $record->group) }}"><bdi>{{ $record->group->flight_no }}</bdi></a></dd></div><div><dt>{{ __('Group') }}</dt><dd><bdi>{{ $record->group->code }}</bdi></dd></div><div><dt>{{ __('Arrival (Makkah time)') }}</dt><dd><bdi>{{ $record->group->arrival() }}</bdi></dd></div></dl>@endif
+    </section>
 
     @if ($record->status === \App\Enums\RecordStatus::Removed)
         <section><h2>{{ __('Taken off the list') }}</h2><bdi>{{ $record->removed_reason }}</bdi></section>
     @elseif ($record->duplicateOf)
         <section><h2>{{ __('Repeated row') }}</h2>{{ __('This is the same person as the row below, so it is not counted again.') }} <a href="{{ route('records.show', $record->duplicateOf) }}">{{ \App\Support\SourceRef::label($record->duplicateOf->source_ref) }}</a></section>
     @elseif ($record->issues->isNotEmpty())
-        <section class="scroll">
-            <h2>{{ __('What needs attention') }}</h2>
-            <table>
-                <tr><th>{{ __('Problem') }}</th><th>{{ __('Details') }}</th><th>{{ __('Who settles it') }}</th></tr>
-                @foreach ($record->issues as $issue)<tr><td>{{ $issue->code->label() }}</td><td>{{ $issue->message() }}@if ($issue->code === \App\Enums\IssueCode::GroupOverCapacity && $record->group) <a href="{{ route('flights.show', $record->group) }}#places">{{ __('Places on this flight') }}</a>@endif</td><td>{{ $issue->code->whoSettles() }}</td></tr>@endforeach
-            </table>
+        <section @class(['ask', 'stop' => $record->status === \App\Enums\RecordStatus::Refused])>
+            @include('parts.icon', ['name' => 'alert'])
+            <div>@foreach ($record->issues as $issue)<div><b>{{ $issue->code->label() }}</b> {{ $issue->message() }}@if ($issue->code === \App\Enums\IssueCode::GroupOverCapacity && $record->group) <a href="{{ route('flights.show', $record->group) }}#places">{{ __('Places on this flight') }}</a>@endif
+                <small>{{ __('Who settles it') }}: {{ $issue->code->whoSettles() }}</small></div>@endforeach</div>
+            @if ($needsField)<button type="button" data-jump hidden>{{ __('Go to the value') }}</button>@endif
         </section>
     @endif
     @if ($warning = $record->passportWarning())
@@ -40,6 +55,7 @@
     @if ($claim || $canClaim) @include('records.claim') @endif
     @include('records.actions')
 
+    <details class="everything" @unless (auth()->user()->can('correct', $record)) open @endunless><summary>{{ __('All values, as they arrived and now') }}</summary>
     <div class="two">
         <section>
             <h2>{{ $record->is_added ? __('What was typed') : __('What arrived') }}</h2>
@@ -57,7 +73,7 @@
                 @endforeach
             </table>
         </section>
-    </div>
+    </div></details>
 
     <section class="scroll">
         <h2>{{ __('What changed, and why') }}</h2>

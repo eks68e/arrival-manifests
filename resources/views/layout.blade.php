@@ -6,7 +6,7 @@
     <title>@yield('title') - JedX</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
 </head>
-<body @class(['guest' => auth()->guest()])>
+<body class="@guest guest @endguest @yield('page')">
 <div @class(['shell' => auth()->check()])>
     @auth
         @php($me = auth()->user())
@@ -40,6 +40,7 @@
             @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $language)
                 @if ($code !== app()->getLocale())<form method="post" action="{{ route('language', $code) }}">@csrf<button class="plain" lang="{{ $code }}">{{ $language }}</button></form>@endif
             @endforeach
+            @yield('bar')
         </div>
         <main>
             @if (session('message') && auth()->check())<div class="notice ok" role="status">{{ session('message') }}</div>@endif
@@ -90,5 +91,6 @@
         })();
     </script>
 @endauth
+@include('parts.password-check')
 </body>
 </html>

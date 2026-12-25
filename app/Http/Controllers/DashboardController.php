@@ -12,6 +12,7 @@ use App\Models\Office;
 use App\Models\PasswordRequest;
 use App\Models\User;
 use App\Reports\ArrivalsReport;
+use App\Reports\Indicators;
 use App\Reports\OfficeSummary;
 use App\Support\Navigation;
 use Illuminate\Http\Request;
@@ -54,8 +55,11 @@ class DashboardController extends Controller
     /** For data entry and supervisors: the state of their own list. */
     private function office(User $user): View
     {
+        $summary = new OfficeSummary($user->office);
+
         return view('dashboard.office', [
-            'summary' => new OfficeSummary($user->office),
+            'summary' => $summary,
+            'indicators' => new Indicators(collect([$summary])),
             'arrivals' => new ArrivalsReport($user),
             'latest' => Decision::visibleTo($user)->with('record')->latest('id')->limit(8)->get(),
             'requests' => Navigation::requestsWaitingFor($user),
@@ -69,8 +73,8 @@ class DashboardController extends Controller
 
         return view('dashboard.operations', [
             'centers' => $centers,
+            'indicators' => new Indicators($centers->toBase()),
             'waiting' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::OperationsReview),
-            'approved' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::Approved)->count(),
             'disputes' => $disputes->open()->count(),
             'decidable' => $disputes->decidable(),
             'requests' => Navigation::requestsWaitingFor($user),
