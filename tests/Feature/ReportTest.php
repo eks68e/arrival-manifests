@@ -145,7 +145,7 @@ class ReportTest extends TestCase
     public function test_the_quality_report_explains_every_record_that_is_not_accepted(): void
     {
         foreach (Office::with('currentImport')->get() as $office) {
-            $report = new QualityReport($office);
+            $report = QualityReport::of($office);
             $this->assertSame($report->list->records()->count(), array_sum($report->now));
             $this->assertSame(array_sum($report->now), array_sum($report->onArrival));
 
@@ -160,11 +160,11 @@ class ReportTest extends TestCase
     public function test_the_state_on_arrival_stays_when_a_record_changes_later(): void
     {
         $office = Office::firstWhere('code', 'APO');
-        $before = new QualityReport($office);
+        $before = QualityReport::of($office);
         $list = $office->currentImport;
         $list->openProblems()->first()->update(['removed_reason' => 'Test']);
         app(ListReconciler::class)->run($list);
-        $after = new QualityReport($office->fresh());
+        $after = QualityReport::of($office->fresh());
 
         $this->assertSame($before->onArrival, $after->onArrival);
         $this->assertSame(1, $after->now['removed']);

@@ -34,7 +34,7 @@ class ReportController extends Controller
             'report' => $report,
             'offices' => $offices,
             'chosen' => $chosen,
-            'details' => $chosen && $offices->count() > 1 ? new ArrivalsReport($request->user(), $chosen, $filter) : $report,
+            'details' => $chosen && $offices->count() > 1 ? $report->only($chosen) : $report,
         ]);
     }
 
@@ -45,7 +45,7 @@ class ReportController extends Controller
 
         $offices = $this->offices($request->user());
         $chosen = $this->chosen($request, $offices);
-        $reports = $offices->map(fn (Office $office) => new QualityReport($office));
+        $reports = QualityReport::forOffices($offices);
 
         $filters = $request->validate(['state' => ['nullable', 'string', 'max:20'], 'problem' => ['nullable', 'string', 'max:40'], 'flight' => ['nullable', 'string', 'max:20'], 'q' => ['nullable', 'string', 'max:100']]);
 
@@ -53,7 +53,7 @@ class ReportController extends Controller
             'reports' => $reports,
             'chosen' => $reports->first(fn (QualityReport $report) => $report->office === $chosen),
             'people' => new QualityPeople($offices, $chosen, $filters),
-            'indicators' => new Indicators(($chosen ? collect([$chosen]) : $offices)->map(fn (Office $office) => new OfficeSummary($office))),
+            'indicators' => new Indicators(OfficeSummary::forOffices($chosen ? collect([$chosen]) : $offices)),
         ]);
     }
 
@@ -71,7 +71,7 @@ class ReportController extends Controller
     public function downloadQuality(Request $request, string $format): Response
     {
         Gate::authorize('viewAny', ManifestImport::class);
-        $rows = $this->offices($request->user())->flatMap(fn (Office $office) => (new QualityReport($office))->table())->values()->all();
+        $rows = QualityReport::tables(QualityReport::forOffices($this->offices($request->user())));
 
         return $this->file($format, 'data-quality-report', __('Data quality'), QualityReport::header(), $rows, [12, 28, 24, 30, 50, 34, 10, 60]);
     }

@@ -70,7 +70,7 @@
                 <a class="office-card" @if ($isOpen) aria-current="true" @endif href="{{ $isOpen ? route('reports.arrivals', $filter->query()) : route('reports.arrivals', ['office' => $office->code] + $filter->query()).'#details' }}">
                     <span class="name">{{ __($office->name) }}</span>
                     @if ($office->currentImport)
-                        <span class="muted">{{ __('Flights') }}: {{ $report->flights->filter(fn ($flight) => $flight['group']->office_id === $office->id)->count() }}</span>
+                        <span class="muted">{{ __('Flights') }}: {{ $report->flightsOf($office)->count() }}</span>
                         <span class="split" aria-hidden="true">@foreach (array_filter($totals) as $state => $total)<i class="c-{{ $state }}" style="flex: {{ $total }}"></i>@endforeach</span>
                         <span class="card-counts four">@foreach ($totals as $state => $total)<span><b>{{ $total }}</b><i class="dot c-{{ $state }}"></i>{{ $labels[$state] }}</span>@endforeach</span>
                     @else

@@ -44,7 +44,7 @@ class DashboardController extends Controller
         $decisions = fn () => Decision::visibleTo($request->user())->with(['record', 'office'])->where('office_id', $office->id)->latest('id');
 
         return view('dashboard.center', [
-            'summary' => new OfficeSummary($office),
+            'summary' => OfficeSummary::of($office),
             'finished' => $decisions()->whereIn('action', self::FINISHED)->limit(15)->get(),
             'latest' => $decisions()->limit(10)->get(),
             'staff' => User::where('office_id', $office->id)->where('is_active', true)->orderByDesc('role')->get(),
@@ -55,7 +55,7 @@ class DashboardController extends Controller
     /** For data entry and supervisors: the state of their own list. */
     private function office(User $user): View
     {
-        $summary = new OfficeSummary($user->office);
+        $summary = OfficeSummary::of($user->office);
 
         return view('dashboard.office', [
             'summary' => $summary,
@@ -69,13 +69,13 @@ class DashboardController extends Controller
     /** For operations: all centers next to each other. */
     private function operations(User $user, DisputeDesk $disputes): View
     {
-        $centers = Office::orderBy('number')->get()->map(fn (Office $office) => new OfficeSummary($office));
+        $centers = OfficeSummary::forOffices(Office::orderBy('number')->get());
 
         return view('dashboard.operations', [
             'centers' => $centers,
-            'indicators' => new Indicators($centers->toBase()),
+            'indicators' => new Indicators($centers),
             'waiting' => $centers->filter(fn ($center) => $center->list?->stage === ListStage::OperationsReview),
-            'disputes' => $disputes->open()->count(),
+            'disputes' => $disputes->openCount(),
             'decidable' => $disputes->decidable(),
             'requests' => Navigation::requestsWaitingFor($user),
             'arrivals' => new ArrivalsReport($user),

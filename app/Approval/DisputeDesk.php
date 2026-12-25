@@ -2,6 +2,7 @@
 
 namespace App\Approval;
 
+use App\Enums\ChangeKind;
 use App\Enums\DecisionAction;
 use App\Enums\IssueCode;
 use App\Enums\ListStage;
@@ -33,10 +34,21 @@ class DisputeDesk
             ->where('manifest_imports.is_current', true)->distinct()->pluck('passport_no'));
     }
 
-    /** Open passports that operations can decide now, because the request of an office has arrived. */
+    /** How many passports open() would show, counted by the database. */
+    public function openCount(): int
+    {
+        return ImportRecord::whereHas('issues', fn ($issue) => $issue->where('code', IssueCode::TwoOffices))
+            ->whereRelation('import', 'is_current', true)->whereNotIn('status', RecordStatus::NOT_COUNTED)->distinct()->count('passport_no');
+    }
+
+    /**
+     * Open passports that operations can decide now, because the request of an office has arrived.
+     * The menu of every page shows this number, so the database counts and no request is loaded. The same rule as PilgrimClaims::received().
+     */
     public function decidable(): int
     {
-        return $this->claims->received(OpenDispute::pluck('passport_no'))->where('status', ChangeRequest::OPEN)->countBy('changes.passport_no')->count();
+        return OpenDispute::whereExists(ChangeRequest::where('kind', ChangeKind::Claim)->where('status', ChangeRequest::OPEN)->whereNotNull('forwarded_at')
+            ->whereColumn('changes->passport_no', 'open_disputes.passport_no')->whereColumn('created_at', '>=', 'opened_at'))->count();
     }
 
     /** @return Collection<array-key, Rows<int, ImportRecord>> */

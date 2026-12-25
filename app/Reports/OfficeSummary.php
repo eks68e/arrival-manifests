@@ -4,10 +4,12 @@ namespace App\Reports;
 
 use App\Enums\RecordStatus;
 use App\Models\Group;
+use App\Models\ImportRecord;
 use App\Models\ManifestImport;
 use App\Models\Office;
 use App\Models\Pilgrim;
 use App\Models\RecordIssue;
+use Illuminate\Database\Eloquent\Collection as Offices;
 use Illuminate\Support\Collection;
 
 /** The numbers of one office's current list. Used by the dashboards and the page of a center. */
@@ -15,18 +17,61 @@ class OfficeSummary
 {
     public readonly ?ManifestImport $list;
 
-    /** @var array<string, int> records by state */
-    public readonly array $counts;
-
-    /** @var Collection<int, Group> with the extra values "confirmed" and "waiting" */
-    public readonly Collection $groups;
-
-    public function __construct(public readonly Office $office)
+    /**
+     * @param  array<string, int>  $counts  records by state
+     * @param  Collection<int, Group>  $groups  with the extra values "confirmed" and "waiting"
+     */
+    private function __construct(public readonly Office $office, public readonly array $counts, public readonly Collection $groups)
     {
-        $this->list = $office->currentImport()->with('assignee')->first();
-        $counted = $this->list ? $this->list->records()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status') : collect();
-        $this->counts = collect(RecordStatus::cases())->mapWithKeys(fn ($status) => [$status->value => (int) ($counted[$status->value] ?? 0)])->all();
-        $this->groups = $this->groups();
+        $this->list = $office->currentImport;
+    }
+
+    public static function of(Office $office): self
+    {
+        return self::forOffices(collect([$office]))->sole();
+    }
+
+    /**
+     * Counts all offices together. The number of queries stays the same, however many offices there are.
+     *
+     * @param  Collection<int, Office>  $offices
+     * @return Collection<int, self>
+     */
+    public static function forOffices(Collection $offices): Collection
+    {
+        (new Offices($offices))->load(['currentImport.assignee', 'groups' => fn ($query) => $query->orderBy('arrives_at_makkah')]);
+        $lists = $offices->map(fn (Office $office) => $office->currentImport?->id)->filter()->values();
+
+        $states = self::statesOf($lists);
+        $confirmed = Pilgrim::where('is_active', true)->whereIn('office_id', $offices->pluck('id'))->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
+        $waiting = ImportRecord::whereIn('manifest_import_id', $lists)->where('status', RecordStatus::Waiting)->whereNotNull('group_id')
+            ->toBase()->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
+
+        return $offices->map(function (Office $office) use ($states, $confirmed, $waiting) {
+            foreach ($office->groups as $group) {
+                $group->confirmed = (int) ($confirmed[$group->id] ?? 0);
+                $group->waiting = (int) ($waiting[$group->id] ?? 0);
+            }
+
+            return new self($office, $states[$office->currentImport->id ?? 0] ?? array_fill_keys(array_column(RecordStatus::cases(), 'value'), 0), $office->groups->toBase());
+        })->values()->toBase();
+    }
+
+    /**
+     * The records of these lists by state, also the states with no record.
+     *
+     * @param  Collection<int, int<1, max>>  $lists
+     * @return array<int, array<string, int>> by list
+     */
+    public static function statesOf(Collection $lists): array
+    {
+        $states = [];
+        foreach (ImportRecord::whereIn('manifest_import_id', $lists)->toBase()->selectRaw('manifest_import_id, status, count(*) as total')->groupBy('manifest_import_id', 'status')->get() as $row) {
+            $states[(int) $row->manifest_import_id] ??= array_fill_keys(array_column(RecordStatus::cases(), 'value'), 0);
+            $states[(int) $row->manifest_import_id][$row->status] = (int) $row->total;
+        }
+
+        return $states;
     }
 
     /** All rows of the file, including repeated and refused ones. */
@@ -100,21 +145,5 @@ class OfficeSummary
         return RecordIssue::query()
             ->whereIn('import_record_id', $list->records()->whereIn('status', RecordStatus::OPEN)->select('id'))
             ->selectRaw('code, count(*) as total')->groupBy('code')->orderByDesc('total')->get();
-    }
-
-    /**
-     * Each group with its confirmed and waiting people, counted in two queries for all groups together.
-     *
-     * @return Collection<int, Group>
-     */
-    private function groups(): Collection
-    {
-        $confirmed = Pilgrim::where('is_active', true)->where('office_id', $this->office->id)->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
-        $waiting = $this->list ? $this->list->openProblems()->toBase()->whereNotNull('group_id')->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id') : collect();
-
-        return $this->office->groups()->orderBy('arrives_at_makkah')->get()->each(function ($group) use ($confirmed, $waiting) {
-            $group->confirmed = (int) ($confirmed[$group->id] ?? 0);
-            $group->waiting = (int) ($waiting[$group->id] ?? 0);
-        });
     }
 }

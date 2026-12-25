@@ -134,7 +134,7 @@ class ImportController extends Controller
             'openProblems' => $import->openProblems()->count(),
             'officeProblems' => $workflow->officeProblems($import),
             'decisions' => Decision::visibleTo($request->user())->with(['record', 'office'])->where('manifest_import_id', $import->id)->latest('id')->limit(15)->get(),
-            'groups' => $import->is_current ? (new OfficeSummary($import->office))->groups : null,
+            'groups' => $import->is_current ? OfficeSummary::of($import->office)->groups : null,
         ]);
     }
 

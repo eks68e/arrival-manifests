@@ -61,6 +61,8 @@ Data entry, supervisors and operations open both from the menu. An office gets o
 - **Arrivals**, by Makkah day, office and flight. Only a person who is accepted or fixed **on an approved list** counts as arriving. The other columns are people on a list that is not approved, people waiting for a decision, and refused people. Repeated and removed rows are left out, and the page says how many. Operations gets a card for each office that opens its flights, and all offices together day by day. The page can be narrowed by office, days, airport, flight and state (`app/Reports/ArrivalsFilter.php`). Its indicators (nearest flight, places taken, busiest day, full flights) and the downloads follow the filters. The numbers come from `app/Reports/ArrivalsReport.php`.
 - **Data quality**, for the current file of each office: its state on arrival and now, every kind of change with an example and its row numbers, and why each person waits or was refused. The people can be narrowed by office, flight, state, problem and search, and each choice says how many people it shows (`app/Reports/QualityPeople.php`). Its indicators follow the chosen office. Its downloads always hold everything. The numbers come from `app/Reports/QualityReport.php`.
 
+Pages about all offices count them together, so the number of queries stays the same with 3 offices or 300. The data quality download reads the rows in portions of about 5,000. `tests/Feature/ManyOfficesTest.php` fails if a page starts to ask once per office.
+
 ## A new office, without new code
 
 1. Operations adds the office (Offices).

@@ -29,10 +29,8 @@ class FlightController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Group::class);
-        $user = $request->user();
-        $offices = Office::visibleTo($user)->get();
 
-        return view('flights.index', ['centers' => $offices->map(fn (Office $office) => new OfficeSummary($office))]);
+        return view('flights.index', ['centers' => OfficeSummary::forOffices(Office::visibleTo($request->user())->get())]);
     }
 
     /** The people on one flight of one center. */

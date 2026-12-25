@@ -46,18 +46,26 @@ class ArrivalsReport
     /** @var array{duplicate: int, removed: int} rows that are not one more person */
     public readonly array $leftOut;
 
-    /** Counts everything in one query, then puts each number at its flight. With an office or a filter, only what fits. */
-    public function __construct(User $user, ?Office $office = null, public readonly ArrivalsFilter $filter = new ArrivalsFilter)
+    /** @var Collection<array-key, Collection<int, array{group: Group, counts: array<string, int>}>>|null */
+    private ?Collection $byOffice = null;
+
+    private readonly User $user;
+
+    /** @var array{Collection<int, \stdClass>, Collection<int, Group>} */
+    private readonly array $read;
+
+    /**
+     * Counts everything in one query, then puts each number at its flight. With an office or a filter, only what fits.
+     *
+     * @param  array{Collection<int, \stdClass>, Collection<int, Group>}|null  $read  the numbers and flights, when they are here already
+     */
+    public function __construct(User $user, ?Office $office = null, public readonly ArrivalsFilter $filter = new ArrivalsFilter, ?array $read = null)
     {
-        $counted = ImportRecord::visibleTo($user)->toBase()
-            ->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')
-            ->where('manifest_imports.is_current', true)
-            ->when($office, fn ($query) => $query->where('import_records.office_id', $office?->id))
-            ->selectRaw('import_records.office_id, group_id, status, stage, count(*) as total')->groupBy('import_records.office_id', 'group_id', 'status', 'stage')->get();
+        $this->user = $user;
+        [$counted, $groups] = $this->read = $read ?? $this->read($user, $office);
 
         $byGroup = $counted->groupBy(fn (object $row): int => (int) $row->group_id);
-        $flights = Group::visibleTo($user)->when($office, fn ($query) => $query->where('office_id', $office?->id))->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()
-            ->map(fn (Group $group) => ['group' => $group, 'counts' => $this->states($byGroup->get($group->id, collect()))]);
+        $flights = $groups->map(fn (Group $group) => ['group' => $group, 'counts' => $this->states($byGroup->get($group->id, collect()))]);
         $this->airports = $flights->pluck('group')->unique('airport')->mapWithKeys(fn (Group $group) => [$group->airport => $group->airportName()])->sortKeys()->all();
 
         if ($filter->isActive()) {
@@ -72,6 +80,27 @@ class ArrivalsReport
         $this->leftOut = [
             'duplicate' => (int) $counted->where('status', RecordStatus::Duplicate->value)->sum('total'),
             'removed' => (int) $counted->where('status', RecordStatus::Removed->value)->sum('total'),
+        ];
+    }
+
+    /** The same report for one office, from the numbers that are here already. */
+    public function only(Office $office): self
+    {
+        [$counted, $groups] = $this->read;
+
+        return new self($this->user, $office, $this->filter, [$counted->where('office_id', $office->id)->values(), $groups->where('office_id', $office->id)->values()]);
+    }
+
+    /** @return array{Collection<int, \stdClass>, Collection<int, Group>} */
+    private function read(User $user, ?Office $office): array
+    {
+        return [
+            ImportRecord::visibleTo($user)->toBase()
+                ->join('manifest_imports', 'manifest_imports.id', '=', 'import_records.manifest_import_id')
+                ->where('manifest_imports.is_current', true)
+                ->when($office, fn ($query) => $query->where('import_records.office_id', $office?->id))
+                ->selectRaw('import_records.office_id, group_id, status, stage, count(*) as total')->groupBy('import_records.office_id', 'group_id', 'status', 'stage')->get(),
+            Group::visibleTo($user)->when($office, fn ($query) => $query->where('office_id', $office?->id))->with('office')->orderBy('arrives_at_makkah')->orderBy('code')->get()->toBase(),
         ];
     }
 
@@ -123,10 +152,19 @@ class ArrivalsReport
         return $flight['counts'][self::ARRIVING] + $flight['counts'][self::UNAPPROVED];
     }
 
+    /** @return Collection<int, array{group: Group, counts: array<string, int>}> */
+    public function flightsOf(Office $office): Collection
+    {
+        // Sorted out once. Going through all flights again for each office takes seconds with 300 offices.
+        $this->byOffice ??= $this->flights->groupBy(fn (array $flight) => $flight['group']->office_id);
+
+        return $this->byOffice->get($office->id, collect());
+    }
+
     /** @return array<string, int> the people of one office by state, with and without a flight */
     public function totalsOf(Office $office): array
     {
-        $flights = $this->flights->filter(fn (array $flight) => $flight['group']->office_id === $office->id);
+        $flights = $this->flightsOf($office);
 
         return collect(self::STATES)->mapWithKeys(fn (string $state) => [
             $state => $flights->sum(fn (array $flight) => $flight['counts'][$state]) + ($this->withoutFlightByOffice[$office->id][$state] ?? 0),

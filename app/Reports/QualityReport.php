@@ -11,6 +11,7 @@ use App\Models\RecordChange;
 use App\Models\StatusChange;
 use App\Support\Phrase;
 use App\Support\SourceRef;
+use Illuminate\Database\Eloquent\Collection as Offices;
 use Illuminate\Support\Collection;
 
 /**
@@ -19,25 +20,104 @@ use Illuminate\Support\Collection;
  */
 class QualityReport
 {
+    /** About how many rows are read into the memory at once. */
+    private const ROWS_AT_ONCE = 5000;
+
     public readonly ?ManifestImport $list;
 
-    /** @var array<string, int> records by state just after the upload */
-    public readonly array $onArrival;
+    /** @var Collection<int, ImportRecord>|null all rows of the list in the order of the file, once somebody asks for them */
+    private ?Collection $rows = null;
 
-    /** @var array<string, int> records by state now */
-    public readonly array $now;
+    /** @var Collection<int, \stdClass>|null all changes in the order of the file, once somebody asks for them */
+    private ?Collection $changed = null;
 
-    public function __construct(public readonly Office $office)
+    /**
+     * @param  array<string, int>  $onArrival  records by state just after the upload
+     * @param  array<string, int>  $now  records by state now
+     */
+    private function __construct(public readonly Office $office, public readonly array $onArrival, public readonly array $now)
     {
         $this->list = $office->currentImport;
-        $own = $this->list ? $this->list->records()->select('id') : ImportRecord::whereRaw('1 = 0')->select('id');
+    }
+
+    public static function of(Office $office): self
+    {
+        return self::forOffices(collect([$office]))->sole();
+    }
+
+    /**
+     * Counts all offices together. The number of queries stays the same, however many offices there are.
+     *
+     * @param  Collection<int, Office>  $offices
+     * @return Collection<int, self>
+     */
+    public static function forOffices(Collection $offices): Collection
+    {
+        (new Offices($offices))->loadMissing('currentImport');
+        $lists = $offices->map(fn (Office $office) => $office->currentImport?->id)->filter()->values();
+        $now = OfficeSummary::statesOf($lists);
 
         // The first state of a record is the one without an earlier state.
-        $arrived = (clone $own)->where('is_added', false);
-        $this->onArrival = $this->byState(StatusChange::whereIn('import_record_id', $arrived)->whereNull('from_status')->toBase()
-            ->selectRaw('to_status, count(*) as total')->groupBy('to_status')->pluck('total', 'to_status'));
-        $this->now = $this->byState(ImportRecord::whereIn('id', $own)->toBase()
-            ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'));
+        $arrived = StatusChange::query()->toBase()->join('import_records', 'import_records.id', '=', 'status_changes.import_record_id')
+            ->whereIn('import_records.manifest_import_id', $lists)->where('is_added', false)->whereNull('from_status')
+            ->selectRaw('import_records.manifest_import_id, to_status, count(*) as total')->groupBy('import_records.manifest_import_id', 'to_status')->get()->groupBy('manifest_import_id');
+
+        return $offices->map(fn (Office $office) => new self(
+            $office,
+            self::byState($arrived->get($office->currentImport->id ?? 0, collect())->pluck('total', 'to_status')),
+            self::byState(collect($now[$office->currentImport->id ?? 0] ?? [])),
+        ))->values()->toBase();
+    }
+
+    /**
+     * The table of every office, for the downloads. The rows are read in portions: small offices together,
+     * a large one alone, so neither the queries nor the memory grow with the number of offices.
+     *
+     * @param  Collection<int, self>  $reports
+     * @return list<list<string|int>>
+     */
+    public static function tables(Collection $reports): array
+    {
+        $people = 0;
+        $portions = $reports->groupBy(function (self $report) use (&$people) {
+            $people += array_sum($report->now);
+
+            return intdiv($people, self::ROWS_AT_ONCE);
+        });
+
+        $tables = [];
+        foreach ($portions as $portion) {
+            self::read($portion);
+            foreach ($portion as $report) {
+                array_push($tables, ...$report->table());
+                $report->rows = $report->changed = null; // make room for the next portion
+            }
+        }
+
+        return $tables;
+    }
+
+    /**
+     * Reads the rows and changes of these offices together.
+     *
+     * @param  iterable<self>  $reports
+     */
+    private static function read(iterable $reports): void
+    {
+        $lists = collect($reports)->map(fn (self $report) => $report->list?->id)->filter()->values();
+        $rows = ImportRecord::whereIn('manifest_import_id', $lists)
+            ->select(['id', 'manifest_import_id', 'office_id', 'group_id', 'duplicate_of_id', 'position', 'source_ref', 'status', 'passport_expires', 'removed_reason']) // the original row is long and not needed here
+            ->with(['issues', 'duplicateOf:id,source_ref', 'group'])->orderBy('position')->get()->toBase()->groupBy('manifest_import_id');
+        $changed = RecordChange::query()->toBase()
+            ->join('import_records', 'import_records.id', '=', 'record_changes.import_record_id')
+            ->whereIn('manifest_import_id', $lists)
+            ->orderBy('position')->orderBy('record_changes.id')
+            ->get(['manifest_import_id', 'kind', 'field', 'reason', 'old_value', 'new_value', 'source_ref'])->groupBy('manifest_import_id');
+
+        foreach ($reports as $report) {
+            $report->rows = $rows->get($report->list->id ?? 0, collect());
+            $report->changed = $changed->get($report->list->id ?? 0, collect());
+        }
     }
 
     /**
@@ -47,17 +127,10 @@ class QualityReport
      */
     public function changes(): Collection
     {
-        if (! $this->list) {
-            return collect();
-        }
         $order = [RecordChange::CORRECTION, RecordChange::MANUAL, RecordChange::FORMAT];
         $fields = array_keys(RecordAudit::fields());
 
-        return RecordChange::query()->toBase()
-            ->join('import_records', 'import_records.id', '=', 'record_changes.import_record_id')
-            ->where('manifest_import_id', $this->list->id)
-            ->orderBy('position')->orderBy('record_changes.id')
-            ->get(['kind', 'field', 'reason', 'old_value', 'new_value', 'source_ref'])
+        return $this->changed()
             ->groupBy(fn (object $change) => "{$change->kind}|{$change->field}|{$change->reason}")
             ->map(fn (Collection $same) => [
                 'kind' => (string) $same->first()->kind,
@@ -69,6 +142,16 @@ class QualityReport
             ])
             ->sortBy(fn (array $change) => [array_search($change['kind'], $order, true), array_search($change['field'], $fields, true)])
             ->values();
+    }
+
+    /** @return Collection<int, \stdClass> */
+    private function changed(): Collection
+    {
+        if ($this->changed === null) {
+            self::read(collect([$this]));
+        }
+
+        return collect($this->changed);
     }
 
     /**
@@ -104,7 +187,11 @@ class QualityReport
     /** @return Collection<int, ImportRecord> in the order of the file */
     public function records(RecordStatus $status): Collection
     {
-        return $this->list ? $this->list->records()->where('status', $status)->with(['issues', 'duplicateOf', 'group'])->orderBy('position')->get()->toBase() : collect();
+        if ($this->rows === null) {
+            self::read(collect([$this]));
+        }
+
+        return collect($this->rows)->where('status', $status)->values();
     }
 
     /**
@@ -194,7 +281,7 @@ class QualityReport
      * @param  Collection<array-key, mixed>  $counted
      * @return array<string, int>
      */
-    private function byState(Collection $counted): array
+    private static function byState(Collection $counted): array
     {
         return collect(RecordStatus::cases())->mapWithKeys(fn (RecordStatus $status) => [$status->value => (int) ($counted[$status->value] ?? 0)])->all();
     }

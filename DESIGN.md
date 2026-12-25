@@ -56,7 +56,7 @@ That is about 5,000 people per office. The first two steps are built, because on
 1. **Compare only what is affected (built):** the office and those that share a passport with it. A test makes random changes and checks that comparing everybody gives the same answer. A correction in an office of 200, next to a list of 6,000, went from 2 s to 0.1 s.
 2. **Import large files in the background (built).** For 6,000 people the answer comes in 0.3 to 3 s instead of 13, and the import ends after 9 to 15 s.
 3. **Move from SQLite to PostgreSQL.** SQLite allows one writer at a time, so others can wait some seconds during a large import.
-4. **Prepare the report totals** when a list changes, keep files in object storage and split the data by season.
+4. **Prepare the report totals** when a list changes (counting all offices together, instead of one by one, is built), keep files in object storage and split the data by season.
 5. **Help the people too:** sort 300 lists by arrival date and problems, and give each reviewer their own offices.
 
 ## 5. What I chose, what I left out, and what comes next

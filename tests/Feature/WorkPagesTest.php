@@ -143,7 +143,7 @@ class WorkPagesTest extends TestCase
     public function test_the_performance_numbers_match_the_records(): void
     {
         $this->travelTo('2027-04-20 12:00');
-        $all = new Indicators(Office::orderBy('id')->get()->map(fn (Office $office) => new OfficeSummary($office))->toBase());
+        $all = new Indicators(OfficeSummary::forOffices(Office::orderBy('id')->get()));
 
         $this->assertSame([545, 496, 45, 94, 402, 564, 0], [$all->people(), $all->confirmed(), $all->waiting(), $all->fixed(), $all->rightAtOnce(), $all->places(), $all->approved()]);
         $this->assertSame(['GA980', 4], [$all->nextFlight()->flight_no, $all->nextFlight()->daysLeft()]);
@@ -202,7 +202,7 @@ class WorkPagesTest extends TestCase
         $this->get(route('reports.quality', ['office' => 'IHS']))->assertSeeInOrder(['Performance: Indus', '92%', 'Open problems', '11']);
 
         $list = $this->list('IHS');
-        $numbers = new Indicators(collect([new OfficeSummary($list->office)]));
+        $numbers = new Indicators(collect([OfficeSummary::of($list->office)]));
         $this->assertSame(['all' => 11, 'settled' => 0], $numbers->problemsOnArrival());
         $list->openProblems()->first()->forceFill(['status' => RecordStatus::Accepted])->save();
         $this->assertSame(['all' => 11, 'settled' => 1], $numbers->problemsOnArrival());
@@ -211,12 +211,12 @@ class WorkPagesTest extends TestCase
     public function test_a_value_changed_by_hand_is_not_right_the_first_time(): void
     {
         $person = $this->list('NHO')->records()->firstWhere('status', RecordStatus::Accepted);
-        $numbers = fn () => (new Indicators(collect([new OfficeSummary($person->office)])))->rightAtOnce();
+        $numbers = fn () => (new Indicators(collect([OfficeSummary::of($person->office)])))->rightAtOnce();
         $before = $numbers();
         $person->changes()->create(['field' => 'name', 'kind' => RecordChange::MANUAL, 'old_value' => 'A', 'new_value' => 'B', 'reason' => 'Test']);
 
         $this->assertSame($before - 1, $numbers());
-        $this->assertSame(1, (new Indicators(collect([new OfficeSummary($person->office)])))->correctedByPeople());
+        $this->assertSame(1, (new Indicators(collect([OfficeSummary::of($person->office)])))->correctedByPeople());
     }
 
     public function test_the_time_to_approve_starts_at_the_upload(): void
@@ -226,7 +226,7 @@ class WorkPagesTest extends TestCase
         foreach ([DecisionAction::ListReturnedByOperations->value => 2, DecisionAction::ListApproved->value => 5] as $action => $hours) {
             Decision::create(['action' => $action, 'user_name' => 'Test', 'user_role' => 'reviewer', 'reason' => 'Test', 'manifest_import_id' => $list->id, 'office_id' => $list->office_id, 'created_at' => $list->created_at->addHours($hours)]);
         }
-        $numbers = new Indicators(collect([new OfficeSummary($list->office)]));
+        $numbers = new Indicators(collect([OfficeSummary::of($list->office)]));
 
         $this->assertSame([1, 5.0, 1], [$numbers->approved(), $numbers->hoursToApprove(), $numbers->returns()]);
         $this->actingAs($this->user('operations'))->get('/')->assertSee('From upload to approval: 5 hours on average. Sent back: 1.');
