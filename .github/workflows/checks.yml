@@ -30,3 +30,20 @@ jobs:
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
       - name: Tests
         run: php artisan test
+
+  # The same container that Codespaces builds: prepare the site, start it, and look at the login page.
+  quick-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t quick-start .devcontainer
+      - name: Start the site and open it
+        run: |
+          docker run --rm -v "$PWD:/site" -w /site -e COMPOSER_ALLOW_SUPERUSER=1 -e CODESPACE_NAME=demo quick-start bash -c '
+            set -e
+            bash .devcontainer/setup.sh
+            php artisan serve --port=8000 &
+            for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:8000/login && break; sleep 1; done
+            curl -sf http://localhost:8000/login | grep "https://demo-8000.app.github.dev/"
+          '

@@ -35,13 +35,18 @@
         }
     },
     "scripts": {
-        "setup": [
-            "composer install",
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
-            "@php artisan key:generate",
-            "@php artisan migrate --force",
-            "npm install --ignore-scripts",
-            "npm run build"
+        "start": [
+            "Composer\\Config::disableProcessTimeout",
+            "@composer install",
+            "@prepare-site",
+            "@php artisan serve"
+        ],
+        "prepare-site": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php -r \"file_exists('.env') || (copy('.env.example', '.env') && passthru('php artisan key:generate'));\"",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate --seed",
+            "@php artisan manifests:import"
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",

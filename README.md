@@ -8,7 +8,23 @@ The data model, the decisions and what changes at a larger size are in [`DESIGN.
 
 ## Run it
 
-Needs PHP 8.4 or newer with the `intl`, `iconv` and `pdo_sqlite` extensions, and Composer.
+**In the browser, with nothing to install:**
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/eks68e/arrival-manifests)
+
+Press the button, then **Create codespace**, and wait a few minutes the first time. The site opens in a new tab with the three office files already imported. If it does not, open the **Ports** tab and the address next to 8000. It uses the free Codespaces hours of your own GitHub account; stop it at https://github.com/codespaces when you finish.
+
+**On your computer, with one command.** Needs PHP 8.4 or newer with the `intl`, `iconv` and `pdo_sqlite` extensions, and Composer.
+
+```
+git clone https://github.com/eks68e/arrival-manifests.git
+cd arrival-manifests
+composer start
+```
+
+This also imports the three files. Open the address it prints and log in. To upload the files yourself, empty the site first: `php artisan migrate:fresh --seed`.
+
+**Or step by step**, which starts empty:
 
 ```
 composer install

@@ -1,0 +1,10 @@
+{
+    "name": "JedX arrival manifests",
+    "build": { "dockerfile": "Dockerfile" },
+    "onCreateCommand": "bash .devcontainer/setup.sh",
+    "postAttachCommand": "php artisan serve --port=8000",
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": { "label": "JedX", "onAutoForward": "openBrowser" }
+    }
+}
